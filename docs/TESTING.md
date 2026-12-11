@@ -76,7 +76,7 @@ npx playwright show-report
 | Spec | What it proves |
 | --- | --- |
 | `smoke.spec.ts` | Health endpoint, home shelves render, navigation and headings |
-| `catalog.spec.ts` | Search UI + API, watch page, signed stream (HTTP 206 Range), subtitle VTT proxy, favourite persistence |
+| `catalog.spec.ts` | Search UI + API, watch page, signed source URLs, HTTP 206 Range through the media proxy (W3C source, reachable from CI), favourite persistence |
 | `library.spec.ts` | History/continue/favourites rendering, percentage/remaining time, profile reset clears data |
 | `providers.spec.ts` | Official repository catalogue, web plugin install, plugin search/streams, provider page tabs, provider toggle restore, unsafe repository rejection |
 
@@ -139,5 +139,9 @@ Before tagging a release, verify in a real browser:
 
 - No coverage for DRM (not supported).
 - E2E depends on third-party network availability; provider outages can fail catalogue tests.
+  GitHub Actions runners are often blocked or throttled by `archive.org` for media downloads, so the
+  HTTP Range assertion uses the W3C-hosted sample exposed by the official plugin. Internet Archive
+  catalogue/search/detail integration is still exercised, and `npm run smoke` verifies IA byte
+  streaming on a normal network and against deployments.
 - The Postgres adapter is exercised only in deployment/smoke checks, not in the default unit run.
 - VM isolation is tested for obvious escapes, not formally verified.
