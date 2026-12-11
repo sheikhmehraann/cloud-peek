@@ -157,7 +157,8 @@ Report vulnerabilities privately — see [SECURITY.md](SECURITY.md).
 ## Deployment
 
 Docker, Cloud Build, Cloud Run, Cloud SQL, Secret Manager and GitHub Actions assets live in this
-repository. Start with [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+repository. Start with [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for Google Cloud, or
+[docs/FREE_HOSTING.md](docs/FREE_HOSTING.md) for no-card options (Cloudflare Tunnel and Render).
 
 ## Documentation
 
@@ -165,6 +166,7 @@ repository. Start with [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — runtime architecture, request flows and data model
 - [docs/PLUGIN_API.md](docs/PLUGIN_API.md) — repository and web plugin authoring
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Google Cloud and Docker deployment
+- [docs/FREE_HOSTING.md](docs/FREE_HOSTING.md) — free public URL and Render/Neon setup
 - [docs/TESTING.md](docs/TESTING.md) — test suites, CI and manual QA
 - [SECURITY.md](SECURITY.md) — threat model and hardening
 
