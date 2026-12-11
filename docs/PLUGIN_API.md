@@ -99,8 +99,9 @@ The manifest is a `.webplugin.json` document referenced by `webUrl`:
 | `sha256` | No | Integrity hash of the plugin entry file (`sha256-...` or 64 hex chars). Recommended. |
 | `description`, `author`, `language`, `icon`, `homepage` | No | Display metadata. |
 
-The entry filename must resolve under the manifest directory. `../` escapes and absolute paths are
-rejected. The entry must be plain JavaScript, not a native module.
+The entry file must be hosted on the same origin as the manifest. Absolute and relative paths are
+accepted, but cross-origin entries are rejected. The entry must be plain JavaScript, not a native
+module.
 
 ## Plugin module
 
@@ -240,14 +241,14 @@ compile budget and methods have a 20 s deadline.
 | Method | Signature | Result |
 | --- | --- | --- |
 | `get` | `get(url, headers?)` | Response |
-| `text` | `text(url, headers?)` | Body string |
-| `json` | `json(url, headers?)` | Parsed JSON |
-| `post` | `post(url, { headers?, body? })` | Response |
+| `json` | `json(url, headers?)` | Response with an added `data` field |
+| `post` | `post(url, body?, headers?)` | Response |
 
-A response is `{ status, ok, url, contentType, body }`. Requests are HTTPS-only, limited to the
-manifest `domains` (including subdomains), capped at 4 MB and 15 s, follow at most three redirects,
-and are checked against private/loopback address ranges at every hop. Custom headers are limited to
-20 entries and 8 KB total. `content-type` and `user-agent` cannot be overridden.
+A response is `{ status, ok, url, contentType, body }`; `json()` parses `body` into `data`.
+`post()` accepts a string or a JSON-serialisable value (capped at 128 KB). Requests are HTTPS-only,
+limited to the manifest `domains` (including subdomains), capped at 4 MB and 15 s, follow at most
+three redirects, and are checked against private/loopback address ranges at every hop. Custom
+headers are limited to 20 entries, 64-character names and 2,000 characters per value.
 
 ### `ctx.html`
 
@@ -258,15 +259,20 @@ Cheerio-backed parsing with a 3 MB document limit:
 | `html.select(html, selector)` | Up to 300 `{ text, html, attrs }` nodes |
 | `html.text(html, selector)` | Collapsed text of the first match |
 | `html.attr(html, selector, attribute)` | Attribute value or `null` |
+| `html.strip(html)` | All text, whitespace-collapsed |
 
-### `ctx.log(...args)`
+### `ctx.util`
 
-Writes a namespaced line to the server log. Values are stringified with a size limit.
+| Method | Result |
+| --- | --- |
+| `resolveUrl(base, relative)` | Absolute URL string |
+| `base64Encode(value)` / `base64Decode(value)` | UTF-8 Base64 codec |
+| `decodeURIComponent(value)` | Safe decode; returns the input on malformed escapes |
 
-### `ctx.prefix` / metadata
+### `ctx.plugin` and logging
 
-The context also exposes read-only helpers such as `ctx.manifest` metadata where applicable; see
-`lib/plugins/sandbox.ts` for the exact surface. Do not rely on undocumented fields.
+`ctx.plugin` exposes `{ id, name, version }` from the manifest. `ctx.log(...args)` writes a
+namespaced line to the server log. Both are read-only metadata/helpers.
 
 ## Security expectations
 

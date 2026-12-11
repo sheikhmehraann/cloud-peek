@@ -72,9 +72,9 @@ There are no user accounts, passwords, payment data or email addresses.
 - All provider fetches go through `safeFetch` with timeouts and size limits.
 - Plugin HTTP is HTTPS-only, domain-restricted, redirect-limited and private-address blocked on
   every hop.
-- Custom plugin headers cannot override `content-type` or `user-agent`, and `authorization` is
-  rejected; this limits credential exfiltration through stored tokens.
-- Request methods are limited to GET/HEAD/POST.
+- Custom plugin headers are bounded (20 entries, 64-character names, 2,000-character values) and
+  requests default to no credentials or cookies. Plugins never receive browser cookies.
+- Request bodies are limited to POST and 128 KB.
 
 ### Plugin sandbox
 
