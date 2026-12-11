@@ -46,7 +46,7 @@ test.describe("catalogue and playback", () => {
     expect(await result.getAttribute("href")).toMatch(/^\/watch\//);
   });
 
-  test("watch page resolves a signed stream and subtitle proxy", async ({ page }) => {
+  test("watch page resolves a signed stream", async ({ page }) => {
     const item = await findArchiveTitle(page.request, "His Girl Friday", "His Girl Friday");
 
     await page.goto(`/watch/${encodeURIComponent(item.key)}`);
@@ -63,23 +63,56 @@ test.describe("catalogue and playback", () => {
     const playback = await playbackResponse.json();
     expect(playback.sources.length).toBeGreaterThan(0);
     expect(playback.sources[0].url).toMatch(/^\/api\/stream\?token=/);
+    for (const subtitle of playback.subtitles) {
+      expect(subtitle.url).toMatch(/^\/api\/subtitle\?token=/);
+    }
+  });
 
-    const streamResponse = await page.request.get(playback.sources[0].url, {
+  test("signed proxy serves ranged video bytes from a plugin source", async ({ request }) => {
+    // The W3C-hosted sample used by the official plugin is reachable from CI
+    // runners, unlike Internet Archive media downloads which are frequently
+    // blocked or throttled there. This still exercises the real signed proxy,
+    // Range forwarding, host allowlist and response headers.
+    const repositoriesResponse = await request.get("/api/repositories");
+    expect(repositoriesResponse.ok()).toBeTruthy();
+    const repositories = await repositoriesResponse.json();
+    const official = repositories.repositories.find(
+      (entry: { url: string }) => entry.url === "/repo/repository.json",
+    );
+    expect(official?.catalog).toBeTruthy();
+    const plugin = official.catalog.plugins.find(
+      (entry: { name: string; compatible: boolean }) =>
+        entry.name === "Open Movies" && entry.compatible,
+    );
+    expect(plugin).toBeTruthy();
+
+    const install = await request.post("/api/plugins", {
+      data: { repositoryId: official.id, pluginKey: plugin.key },
+    });
+    expect(install.status()).toBe(201);
+
+    const searchResponse = await request.get("/api/search?q=Big%20Buck%20Bunny");
+    expect(searchResponse.ok()).toBeTruthy();
+    const search = await searchResponse.json();
+    const item = search.items.find(
+      (entry: { provider: { id: string } }) => entry.provider.id === "plugin-open-movies",
+    );
+    expect(item).toBeTruthy();
+
+    const streamsResponse = await request.get(
+      `/api/streams?key=${encodeURIComponent(item.key)}`,
+    );
+    expect(streamsResponse.ok()).toBeTruthy();
+    const playback = await streamsResponse.json();
+    expect(playback.sources.length).toBeGreaterThan(0);
+
+    const streamResponse = await request.get(playback.sources[0].url, {
       headers: { Range: "bytes=0-2047" },
       timeout: 120_000,
     });
     expect(streamResponse.status()).toBe(206);
     expect(streamResponse.headers()["content-type"]).toContain("video/");
     expect((await streamResponse.body()).byteLength).toBeGreaterThan(0);
-
-    if (playback.subtitles.length > 0) {
-      expect(playback.subtitles[0].url).toMatch(/^\/api\/subtitle\?token=/);
-      const subtitleResponse = await page.request.get(playback.subtitles[0].url, {
-        timeout: 120_000,
-      });
-      expect(subtitleResponse.ok()).toBeTruthy();
-      expect(await subtitleResponse.text()).toContain("WEBVTT");
-    }
   });
 
   test("favouriting from the watch page persists to the library", async ({ page }) => {
