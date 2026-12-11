@@ -10,5 +10,6 @@
   "icon": "/icons/open-movies.svg",
   "homepage": "https://archive.org/details/movies",
   "entry": "open-movies.plugin.js",
-  "domains": ["archive.org", "media.w3.org"]
+  "domains": ["archive.org", "media.w3.org"],
+  "sha256": "a4d1794335a6644b449ffe14dabb397c3a6bdc4d1bf703c18c4b56fce207102f"
 }
