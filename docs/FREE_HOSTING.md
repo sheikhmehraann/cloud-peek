@@ -18,7 +18,9 @@ suitable as a permanent home page link. Install it with `choco install cloudflar
 ## Option B — Render free web service (no card)
 
 Render's free instance gives 512 MB RAM and 750 hours/month. It sleeps after 15
-minutes without traffic and cold-starts in under a minute.
+minutes without traffic and cold-starts in under a minute. The blueprint uses the
+Singapore region (closest to Kashmir/India; change it to `oregon` or another region
+in `render.yaml` if most of your users are elsewhere).
 
 1. Create a free Postgres database at <https://neon.tech> (GitHub sign-in, no card)
    and copy the **pooled** connection string.
