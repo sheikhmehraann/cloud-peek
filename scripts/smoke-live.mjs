@@ -1,0 +1,230 @@
+/**
+ * Live smoke test for a running Cloud Peek deployment.
+ *
+ *   node scripts/smoke-live.mjs [--base http://127.0.0.1:3000]
+ *
+ * Checks every public feature: health, home shelves, search, details,
+ * streams, Range-seeking, subtitles, library writes/reads/reset, provider
+ * toggling, repository sync, plugin install and plugin playback. Exits
+ * non-zero if any required check fails.
+ */
+const argBase = process.argv[process.argv.indexOf("--base") + 1];
+const BASE = (process.argv.includes("--base") ? argBase : process.env.BASE_URL) || "http://127.0.0.1:3000";
+const ADMIN = process.env.ADMIN_TOKEN ?? "";
+
+let cookie = "";
+let failures = 0;
+let skips = 0;
+
+function record(name, ok, detail = "") {
+  if (ok) {
+    console.log(`  PASS  ${name}${detail ? ` — ${detail}` : ""}`);
+  } else {
+    failures++;
+    console.log(`  FAIL  ${name}${detail ? ` — ${detail}` : ""}`);
+  }
+}
+
+function skip(name, reason) {
+  skips++;
+  console.log(`  SKIP  ${name} — ${reason}`);
+}
+
+function absorbCookies(response) {
+  const lines = response.headers.getSetCookie?.() ?? [];
+  for (const line of lines) {
+    const pair = line.split(";")[0];
+    if (pair.startsWith("cloudpeek_profile=")) cookie = pair;
+  }
+}
+
+async function call(path, options = {}, timeout = 120_000) {
+  const headers = { ...(options.headers ?? {}) };
+  if (cookie) headers.cookie = cookie;
+  if (options.body && !headers["content-type"]) headers["content-type"] = "application/json";
+  if (ADMIN) headers["x-admin-token"] = ADMIN;
+  const response = await fetch(BASE + path, {
+    ...options,
+    headers,
+    signal: AbortSignal.timeout(timeout),
+  });
+  absorbCookies(response);
+  return response;
+}
+
+async function json(path, options) {
+  const response = await call(path, options);
+  if (!response.ok) throw new Error(`${path} returned ${response.status}`);
+  return response.json();
+}
+
+async function main() {
+  console.log(`\nCloud Peek live smoke test — ${BASE}\n`);
+
+  const health = await json("/api/health");
+  record("health endpoint", health.status === "ok" && ["sqlite", "postgres"].includes(health.database), `db=${health.database} adminProtected=${health.adminProtected}`);
+
+  const providers = await json("/api/providers");
+  const enabled = providers.providers.filter((entry) => entry.enabled);
+  record("providers listed", providers.providers.length > 0, `${enabled.length} enabled`);
+
+  const home = await json("/api/home", {}, 180_000);
+  const homeItems = home.shelves.flatMap((shelf) => shelf.items);
+  record("home shelves", home.shelves.length > 0 && homeItems.length > 0, `${home.shelves.length} shelves, ${homeItems.length} titles`);
+  if (home.providerErrors.length > 0) {
+    record("home provider errors", false, home.providerErrors.map((e) => e.providerId).join(", "));
+  } else {
+    record("home provider errors", true, "none");
+  }
+
+  const search = await json("/api/search?q=His%20Girl%20Friday", {}, 180_000);
+  record("search results", search.items.length > 0, `${search.items.length} items`);
+  const archiveItem = search.items.find((item) => item.provider.id === "internet-archive") ?? search.items[0];
+  if (!archiveItem) throw new Error("search returned nothing to play");
+
+  const details = await json(`/api/media?key=${encodeURIComponent(archiveItem.key)}`);
+  record("media details", Boolean(details.media?.title), details.media?.title);
+
+  const playback = await json(`/api/streams?key=${encodeURIComponent(archiveItem.key)}`);
+  record("stream sources", playback.sources.length > 0, `${playback.sources.length} sources`);
+  if (playback.sources.length > 0) {
+    const range = await call(playback.sources[0].url, { headers: { range: "bytes=0-2047" } }, 180_000);
+    const bytes = (await range.arrayBuffer()).byteLength;
+    record("stream proxy range", range.status === 206 && bytes > 0, `HTTP ${range.status}, ${bytes} bytes`);
+  }
+
+  if (playback.subtitles.length > 0) {
+    const subtitle = await call(playback.subtitles[0].url, {}, 180_000);
+    const text = await subtitle.text();
+    record("subtitle proxy", subtitle.ok && text.includes("WEBVTT"), `${playback.subtitles[0].label}`);
+  } else {
+    skip("subtitle proxy", "no subtitle track on the sampled title");
+  }
+
+  const mediaKey = archiveItem.key;
+  const history = await call("/api/library/history", {
+    method: "PUT",
+    body: JSON.stringify({
+      mediaKey,
+      title: archiveItem.title,
+      type: archiveItem.type,
+      poster: archiveItem.poster ?? null,
+      providerId: archiveItem.provider.id,
+      providerName: archiveItem.provider.name,
+      season: 0,
+      episode: 0,
+      position: 120,
+      duration: 600,
+    }),
+  });
+  record("save history", history.ok, `HTTP ${history.status}`);
+
+  const favourite = await call("/api/library/favorites", {
+    method: "POST",
+    body: JSON.stringify({
+      mediaKey,
+      title: archiveItem.title,
+      type: archiveItem.type,
+      poster: archiveItem.poster ?? null,
+      providerId: archiveItem.provider.id,
+      providerName: archiveItem.provider.name,
+      year: archiveItem.year ?? null,
+    }),
+  });
+  record("add favourite", favourite.ok, `HTTP ${favourite.status}`);
+
+  const library = await json("/api/library");
+  const hasHistory = library.history.some((entry) => entry.mediaKey === mediaKey);
+  const hasFavourite = library.favorites.some((entry) => entry.mediaKey === mediaKey);
+  const hasContinue = library.continue.some((entry) => entry.mediaKey === mediaKey);
+  record("library persistence", hasHistory && hasFavourite && hasContinue, `history=${hasHistory} favourite=${hasFavourite} continue=${hasContinue}`);
+
+  // ---- plugins and repositories -------------------------------------------
+  const repos = await json("/api/repositories");
+  const official = repos.repositories.find((entry) => entry.url === "/repo/repository.json");
+  record("official repository", Boolean(official?.catalog), official?.name ?? "missing");
+
+  if (official?.catalog) {
+    const catalogPlugin = official.catalog.plugins.find((entry) => entry.webManifestUrl && entry.compatible);
+    if (catalogPlugin) {
+      const installed = (await json("/api/plugins")).plugins.some(
+        (entry) => entry.manifest?.id === catalogPlugin.key || entry.manifest?.id === "open-movies",
+      );
+      let pluginId = "open-movies";
+      if (!installed) {
+        const install = await call("/api/plugins", {
+          method: "POST",
+          body: JSON.stringify({ repositoryId: official.id, pluginKey: catalogPlugin.key }),
+        });
+        const body = await install.json().catch(() => ({}));
+        pluginId = body.plugin?.id ?? pluginId;
+        record("install web plugin", install.status === 201, `${catalogPlugin.name} → ${pluginId}`);
+      } else {
+        record("install web plugin", true, `${catalogPlugin.name} already installed`);
+      }
+
+      const pluginProviderId = `plugin-${pluginId}`;
+      const providerState = (await json("/api/providers")).providers.find((entry) => entry.id === pluginProviderId);
+      record("plugin provider registered", Boolean(providerState?.enabled), pluginProviderId);
+
+      const pluginSearch = await json("/api/search?q=Big%20Buck%20Bunny", {}, 180_000);
+      const pluginItem = pluginSearch.items.find((item) => item.provider.id === pluginProviderId);
+      record("plugin search", Boolean(pluginItem), pluginItem?.title ?? "no result");
+
+      if (pluginItem) {
+        const pluginPlayback = await json(`/api/streams?key=${encodeURIComponent(pluginItem.key)}`);
+        record("plugin streams", pluginPlayback.sources.length > 0, `${pluginPlayback.sources.length} sources`);
+        if (pluginPlayback.sources.length > 0) {
+          const probe = await call(pluginPlayback.sources[0].url, { headers: { range: "bytes=0-1023" } }, 180_000);
+          record("plugin stream proxy", probe.status === 206, `HTTP ${probe.status}`);
+        }
+      }
+    } else {
+      skip("web plugin", "official repository lists no compatible web plugin");
+    }
+
+    const sync = await call("/api/repositories/sync", {
+      method: "POST",
+      body: JSON.stringify({ id: official.id }),
+    });
+    record("repository sync", sync.ok, `HTTP ${sync.status}`);
+  }
+
+  // ---- provider toggle (needs the admin token when protected) -------------
+  if (health.adminProtected && !ADMIN) {
+    skip("provider toggle", "ADMIN_TOKEN is set; run with ADMIN_TOKEN=... to test it");
+  } else {
+    const off = await call("/api/providers", {
+      method: "PATCH",
+      body: JSON.stringify({ id: "internet-archive", enabled: false }),
+    });
+    const offBody = await off.json().catch(() => ({}));
+    const offState = offBody.providers?.find((entry) => entry.id === "internet-archive");
+    record("disable provider", off.ok && offState?.enabled === false, `HTTP ${off.status}`);
+    const on = await call("/api/providers", {
+      method: "PATCH",
+      body: JSON.stringify({ id: "internet-archive", enabled: true }),
+    });
+    const onBody = await on.json().catch(() => ({}));
+    const onState = onBody.providers?.find((entry) => entry.id === "internet-archive");
+    record("enable provider", on.ok && onState?.enabled === true, `HTTP ${on.status}`);
+  }
+
+  // ---- reset the test profile ---------------------------------------------
+  const reset = await call("/api/settings/reset", { method: "POST" });
+  record("profile reset", reset.ok, `HTTP ${reset.status}`);
+  const after = await json("/api/library");
+  record("reset clears library", after.history.length === 0 && after.favorites.length === 0, `${after.history.length} history, ${after.favorites.length} favourites`);
+
+  console.log("");
+  if (failures > 0) {
+    console.log(`${failures} check(s) failed, ${skips} skipped.`);
+    process.exit(1);
+  }
+  console.log(`All checks passed${skips ? ` (${skips} skipped)` : ""}.`);
+}
+
+main().catch((error) => {
+  console.error("\nSmoke test aborted:", error instanceof Error ? error.message : error);
+  process.exit(1);
+});

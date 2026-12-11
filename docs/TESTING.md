@@ -36,6 +36,22 @@ server.
 
 Add it to pre-release checks; CI runs it on every push.
 
+## Live smoke test
+
+```bash
+npm run smoke
+npm run smoke -- --base https://your-deployment.example
+```
+
+`scripts/smoke-live.mjs` exercises a **running** instance over HTTP: health, provider listing,
+home shelves, search, media details, stream sources, an HTTP Range request through the media proxy,
+subtitle conversion, history/favourite persistence, continue watching, repository sync, plugin
+install, plugin search, plugin playback, provider enable/disable, and profile reset. It exits
+non-zero on failure and is the fastest way to prove a deployment (local or Cloud Run) is working.
+
+Set `ADMIN_TOKEN` in the environment when the instance is admin-protected; the provider-toggle
+check uses it. Without it that single check is skipped, everything else still runs.
+
 ## End-to-end tests (Playwright)
 
 ```bash

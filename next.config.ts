@@ -1,10 +1,27 @@
+import { hostname, networkInterfaces } from "node:os";
 import type { NextConfig } from "next";
+
+// Next.js 16 blocks dev assets/HMR when the page is opened from an origin
+// other than the one the dev server advertises. Without this, opening the
+// site via 127.0.0.1 or the LAN address leaves React unhydrated on skeletons.
+// Production builds do not use these origins.
+function developmentOrigins(): string[] {
+  if (process.env.NODE_ENV === "production") return [];
+  const origins = new Set<string>(["localhost", "127.0.0.1", hostname()]);
+  for (const addresses of Object.values(networkInterfaces())) {
+    for (const address of addresses ?? []) {
+      if (address.family === "IPv4" && !address.internal) origins.add(address.address);
+    }
+  }
+  return [...origins];
+}
 
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   reactStrictMode: true,
   serverExternalPackages: ["pg"],
+  allowedDevOrigins: developmentOrigins(),
   experimental: {
     serverActions: {
       bodySizeLimit: "2mb",

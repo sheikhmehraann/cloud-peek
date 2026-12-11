@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer";
+import { createHash } from "node:crypto";
 
 export function encodeMediaKey(providerId: string, itemId: string): string {
   if (!providerId || !itemId) throw new Error("Provider and item id are required");
@@ -28,5 +29,8 @@ export function decodeMediaKey(key: string): DecodedMediaKey | null {
 }
 
 export function stableId(parts: Array<string | number>): string {
-  return Buffer.from(parts.join("|"), "utf8").toString("base64url").slice(0, 40);
+  // Hash instead of base64-prefixing: long identifiers used to consume the
+  // whole 40-character budget, collapsing every source/episode of an item to
+  // the same id. 160 bits keeps ids short and effectively collision-free.
+  return createHash("sha256").update(parts.join("|"), "utf8").digest("hex").slice(0, 40);
 }

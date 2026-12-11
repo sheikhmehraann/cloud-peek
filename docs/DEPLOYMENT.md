@@ -256,6 +256,13 @@ curl -fsS "$URL/api/health"
 curl -fsS "$URL/api/home" | head
 ```
 
+Run the complete live check (also works against localhost):
+
+```bash
+ADMIN_TOKEN="$(gcloud secrets versions access latest --secret=cloudpeek-admin-token --project my-project)" \
+  npm run smoke -- --base "$URL"
+```
+
 Expected health shape:
 
 ```json

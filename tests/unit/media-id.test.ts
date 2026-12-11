@@ -30,4 +30,11 @@ describe("media keys", () => {
     expect(stableId(["a", "b"])).not.toBe(stableId(["a", "c"]));
     expect(stableId(["a"]).length).toBeLessThanOrEqual(40);
   });
+
+  it("keeps ids distinct when they share a long prefix", () => {
+    const identifier = "charlie_chaplin_film_fest";
+    const hd = stableId([identifier, `${identifier}_480p.mp4`]);
+    const sd = stableId([identifier, `${identifier}_240p.mp4`]);
+    expect(hd).not.toBe(sd);
+  });
 });

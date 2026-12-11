@@ -40,21 +40,40 @@ live GCP project — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the guarde
 
 Requirements: Node.js 22.5+ (Node 24+ recommended for unflagged `node:sqlite`) and npm.
 
+The simplest path builds and runs the production app, opens the browser and keeps a stable local
+secret:
+
 ```bash
 npm install
-cp .env.example .env
-npm run dev
+npm run start:local
 ```
 
 Open <http://localhost:3000>. With no configuration Cloud Peek creates `./.data/cloudpeek.db`, uses
-a random in-process session secret and starts with the Internet Archive provider enabled. The
-official web plugin repository is seeded automatically.
+SQLite and starts with the Internet Archive provider enabled. The official web plugin repository is
+seeded automatically. Use `npm run start:local -- --build` to force a rebuild and `-- --port 3200`
+to change the port.
 
-On Windows PowerShell:
+For development with hot reload:
+
+```bash
+npm run dev
+```
+
+On Windows PowerShell everything is the same:
 
 ```powershell
-Copy-Item .env.example .env
-npm run dev
+npm install
+npm run start:local
+```
+
+> If you open the dev server through `127.0.0.1` or a LAN address, Cloud Peek automatically allows
+> those origins so React hydrates correctly. Production builds are not affected.
+
+Run the live feature check against any running instance:
+
+```bash
+npm run smoke
+npm run smoke -- --base http://localhost:3000
 ```
 
 ### Environment
@@ -73,9 +92,11 @@ Never commit `.env`. `.data/` and `.env` are gitignored.
 ## Scripts
 
 ```bash
-npm run dev              # development server
+npm run dev              # development server with hot reload
+npm run start:local      # build (once) + start production + open browser
 npm run build            # production build (standalone output)
-npm start                # start the standalone build (copies public/static first)
+npm start                # start an existing standalone build
+npm run smoke            # live feature check against a running instance
 npm run typecheck        # tsc --noEmit
 npm test                 # Vitest unit suite
 npm run e2e              # Playwright end-to-end suite (builds first)

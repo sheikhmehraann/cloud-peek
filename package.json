@@ -7,6 +7,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "node scripts/start-standalone.mjs",
+    "start:local": "node scripts/start-local.mjs",
+    "smoke": "node scripts/smoke-live.mjs",
     "typecheck": "tsc --noEmit",
     "test:watch": "vitest",
     "e2e": "playwright test",
