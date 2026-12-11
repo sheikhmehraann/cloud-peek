@@ -31,6 +31,33 @@ function isAllowedRange(value: string | null): value is string {
   return !!value && /^bytes=\d*-\d*$/.test(value);
 }
 
+// Internet Archive and other upstreams occasionally answer 429/5xx or drop a
+// connection. One short retry turns a transient blip into a normal playback
+// start without masking persistent failures.
+const TRANSIENT_UPSTREAM = new Set([408, 425, 429, 500, 502, 503, 504]);
+
+async function fetchUpstream(
+  url: string,
+  init: RequestInit,
+  allowlist: string[],
+  maxRedirects: number,
+): Promise<Response> {
+  let lastError: unknown = new Error("Upstream request failed");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const result = await safeFetch(url, init, { allowlist, maxRedirects });
+      if (!TRANSIENT_UPSTREAM.has(result.response.status)) return result.response;
+      await result.response.body?.cancel();
+      lastError = new Error(`Upstream returned ${result.response.status}`);
+    } catch (error) {
+      lastError = error;
+      if (init.signal?.aborted) throw error;
+    }
+    if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+  throw lastError;
+}
+
 function mediaHeaders(upstream: Response): Headers {
   const headers = new Headers(CORS_HEADERS);
   const copy = [
@@ -71,16 +98,16 @@ export async function handleStreamProxy(request: Request, token: string): Promis
 
   let upstream: Response;
   try {
-    const result = await safeFetch(
+    upstream = await fetchUpstream(
       tokenPayload.u,
       {
         method: request.method,
         headers: upstreamHeaders,
         signal: request.signal,
       },
-      { allowlist: allowedHosts, maxRedirects: 4 },
+      allowedHosts,
+      4,
     );
-    upstream = result.response;
   } catch (error) {
     if (error instanceof UnsafeUrlError) return forbidden(error.message);
     if (request.signal.aborted) return new Response(null, { status: 499 });
@@ -133,16 +160,16 @@ export async function handleSubtitleProxy(request: Request, token: string): Prom
 
   let upstream: Response;
   try {
-    const result = await safeFetch(
+    upstream = await fetchUpstream(
       tokenPayload.u,
       {
         method: "GET",
         headers: { "user-agent": "CloudPeek/0.1 subtitle proxy", accept: "*/*" },
         signal: request.signal,
       },
-      { allowlist: allowedHosts, maxRedirects: 3 },
+      allowedHosts,
+      3,
     );
-    upstream = result.response;
   } catch (error) {
     if (error instanceof UnsafeUrlError) return forbidden(error.message);
     return upstreamError(502);
