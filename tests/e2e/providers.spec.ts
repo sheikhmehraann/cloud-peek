@@ -57,6 +57,8 @@ test.describe("providers, plugins and repositories", () => {
     await expect(page.getByText("Internet Archive").first()).toBeVisible({
       timeout: 60_000,
     });
+    await expect(page.getByText("Wikimedia Commons").first()).toBeVisible();
+    await expect(page.getByText("NASA", { exact: true }).first()).toBeVisible();
 
     await page
       .getByRole("button", { name: /Extensions/ })

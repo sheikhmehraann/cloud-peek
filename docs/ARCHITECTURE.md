@@ -20,6 +20,8 @@ Next.js server
         │
         ├── SQLite (node:sqlite)  or  PostgreSQL (pg)
         ├── Internet Archive API
+        ├── Wikimedia Commons API
+        ├── NASA images API
         └── installed web plugins (node:vm)
 ```
 

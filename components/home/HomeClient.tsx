@@ -132,7 +132,8 @@ export function HomeClient() {
 
       <div className="mx-auto mt-14 flex max-w-[1500px] flex-wrap items-center justify-between gap-3 border-t border-white/[0.05] px-4 pt-6 text-xs text-mist/50 sm:px-6 lg:px-10">
         <p>
-          Streaming public-domain media from Internet Archive. Cloud Peek hosts no video files.
+          Streaming public-domain and openly licensed media from Internet Archive, Wikimedia
+          Commons and NASA. Cloud Peek hosts no video files.
         </p>
         <button
           type="button"

@@ -142,8 +142,8 @@ export function SearchClient() {
           Find your next watch
         </h1>
         <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-mist">
-          One query fans out to every enabled provider. Results stream in from the Internet
-          Archive and installed plugins.
+          One query fans out to every enabled provider — Internet Archive, Wikimedia Commons,
+          NASA, installed plugins and any repositories you add.
         </p>
 
         <form onSubmit={submit} className="relative mx-auto mt-8 max-w-2xl" role="search">
@@ -286,7 +286,7 @@ export function SearchClient() {
           {[
             {
               title: "Public domain, first",
-              body: "The built-in Internet Archive provider only returns feature films and classic TV from archive.org's public collections.",
+              body: "Built-in providers only return feature films, television, cartoons and NASA footage from public or openly licensed collections.",
             },
             {
               title: "Providers, not scraping",

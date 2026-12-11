@@ -26,6 +26,36 @@ test.describe("smoke", () => {
     expect(await cards.count()).toBeGreaterThan(5);
   });
 
+  test("Wikimedia Commons and NASA are registered and serve shelves", async ({ request }) => {
+    const providersResponse = await request.get("/api/providers");
+    expect(providersResponse.ok()).toBeTruthy();
+    const providers = await providersResponse.json();
+    for (const id of ["internet-archive", "wikimedia-commons", "nasa"]) {
+      expect(
+        providers.providers.some(
+          (entry: { id: string; enabled: boolean }) => entry.id === id && entry.enabled,
+        ),
+        `${id} should be registered and enabled`,
+      ).toBe(true);
+    }
+
+    const homeResponse = await request.get("/api/home", { timeout: 150_000 });
+    expect(homeResponse.ok()).toBeTruthy();
+    const home = await homeResponse.json();
+    const shelfProviders = new Set(
+      home.shelves.map((shelf: { provider: { id: string } }) => shelf.provider.id),
+    );
+    expect(shelfProviders.has("wikimedia-commons")).toBe(true);
+    expect(shelfProviders.has("nasa")).toBe(true);
+
+    const searchResponse = await request.get("/api/search?q=apollo", { timeout: 90_000 });
+    expect(searchResponse.ok()).toBeTruthy();
+    const search = await searchResponse.json();
+    expect(
+      search.items.some((item: { provider: { id: string } }) => item.provider.id === "nasa"),
+    ).toBe(true);
+  });
+
   test("primary navigation reaches search, library and settings", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Search" }).click();

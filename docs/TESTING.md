@@ -21,6 +21,7 @@ Coverage targets the security- and correctness-critical modules that do not need
 | `tests/unit/plugin-sandbox.test.ts` | VM compilation, global isolation, required methods, domain/HTTPS enforcement, Cheerio helpers |
 | `tests/unit/plugins.test.ts` | CloudStream `.cs3` classification, web manifest validation, repository URL normalisation |
 | `tests/unit/media-id.test.ts` | URL-safe media key round-trips, malformed keys, stable ids |
+| `tests/unit/providers-public.test.ts` | Wikimedia Commons title cleanup and NASA asset labelling, HTTPS upgrade, preview filtering, unique ids |
 
 Run a single file with `npx vitest run tests/unit/tokens.test.ts`.
 
@@ -60,8 +61,9 @@ npm run e2e
 
 The Playwright config builds the app, starts the standalone server on port `3100` with an isolated
 SQLite database at `./.data/e2e.db`, and runs against a real browser. Local runs use installed
-Google Chrome; CI uses Playwright's bundled Chromium. Tests call the real Internet Archive and the
-built-in `Open Movies` plugin, so they require outbound network access.
+Google Chrome; CI uses Playwright's bundled Chromium. Tests call the real Internet Archive,
+Wikimedia Commons and NASA, plus the built-in `Open Movies` plugin, so they require outbound network
+access.
 
 Useful switches:
 
@@ -129,7 +131,8 @@ Before tagging a release, verify in a real browser:
 - [ ] A series episode plays; autoplay-next appears at the end and advances.
 - [ ] Removing a history entry and "clear all" update Continue watching.
 - [ ] Favourite toggles from watch and library pages.
-- [ ] Providers: disable/enable Internet Archive; install/uninstall Open Movies; sync the official
+- [ ] Providers: disable/enable Internet Archive, Wikimedia Commons and NASA; install/uninstall Open
+  Movies; sync the official
       repository; add a bad URL and see a clear error.
 - [ ] Settings: health check passes; reset profile requires confirmation and clears data.
 - [ ] `ADMIN_TOKEN` set: mutations fail with 401 until the token is saved in the browser.

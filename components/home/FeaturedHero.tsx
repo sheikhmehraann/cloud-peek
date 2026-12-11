@@ -59,7 +59,7 @@ export function FeaturedHero({ featured }: { featured: PublicDetails }) {
           </div>
 
           <p className="mt-5 line-clamp-3 max-w-xl text-sm leading-7 text-white/65 sm:text-[0.95rem]">
-            {featured.description || "A public-domain feature from the Internet Archive."}
+            {featured.description || "A freely available feature from a public media library."}
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">

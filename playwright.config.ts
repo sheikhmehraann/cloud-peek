@@ -34,6 +34,9 @@ export default defineConfig({
       SESSION_SECRET: "e2e-test-secret-that-is-long-enough-for-hmac",
       DATABASE_URL: "sqlite:./.data/e2e.db",
       NEXT_PUBLIC_SITE_URL: `http://127.0.0.1:${PORT}`,
+      // Keep admin mutations open for the suite even when the developer's
+      // local .env sets ADMIN_TOKEN.
+      ADMIN_TOKEN: "",
     },
   },
   projects: [

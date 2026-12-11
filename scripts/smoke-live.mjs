@@ -67,10 +67,23 @@ async function main() {
   const providers = await json("/api/providers");
   const enabled = providers.providers.filter((entry) => entry.enabled);
   record("providers listed", providers.providers.length > 0, `${enabled.length} enabled`);
+  const requiredProviders = ["internet-archive", "wikimedia-commons", "nasa"];
+  const providerIds = new Set(providers.providers.map((entry) => entry.id));
+  record(
+    "built-in providers registered",
+    requiredProviders.every((id) => providerIds.has(id)),
+    requiredProviders.filter((id) => providerIds.has(id)).join(", "),
+  );
 
   const home = await json("/api/home", {}, 180_000);
   const homeItems = home.shelves.flatMap((shelf) => shelf.items);
   record("home shelves", home.shelves.length > 0 && homeItems.length > 0, `${home.shelves.length} shelves, ${homeItems.length} titles`);
+  const shelfProviders = new Set(home.shelves.map((shelf) => shelf.provider.id));
+  record(
+    "shelves from every built-in provider",
+    requiredProviders.every((id) => shelfProviders.has(id)),
+    [...shelfProviders].join(", "),
+  );
   if (home.providerErrors.length > 0) {
     record("home provider errors", false, home.providerErrors.map((e) => e.providerId).join(", "));
   } else {
@@ -99,6 +112,41 @@ async function main() {
     record("subtitle proxy", subtitle.ok && text.includes("WEBVTT"), `${playback.subtitles[0].label}`);
   } else {
     skip("subtitle proxy", "no subtitle track on the sampled title");
+  }
+
+  // ---- additional built-in public providers -------------------------------
+  const providerProbes = [
+    { id: "nasa", query: "apollo", label: "NASA" },
+    { id: "wikimedia-commons", query: "charlie chaplin", label: "Wikimedia Commons" },
+  ];
+  for (const probe of providerProbes) {
+    try {
+      const results = await json(`/api/search?q=${encodeURIComponent(probe.query)}`, {}, 180_000);
+      const item = results.items.find((entry) => entry.provider.id === probe.id);
+      record(`${probe.label} search`, Boolean(item), item?.title ?? "no result");
+      if (!item) continue;
+
+      const itemDetails = await json(`/api/media?key=${encodeURIComponent(item.key)}`, {}, 180_000);
+      record(`${probe.label} details`, Boolean(itemDetails.media?.title), itemDetails.media?.title);
+
+      const itemPlayback = await json(`/api/streams?key=${encodeURIComponent(item.key)}`, {}, 180_000);
+      record(`${probe.label} streams`, itemPlayback.sources.length > 0, `${itemPlayback.sources.length} sources`);
+      if (itemPlayback.sources.length > 0) {
+        const range = await call(
+          itemPlayback.sources[0].url,
+          { headers: { range: "bytes=0-2047" } },
+          180_000,
+        );
+        const bytes = (await range.arrayBuffer()).byteLength;
+        record(
+          `${probe.label} stream proxy`,
+          range.status === 206 && bytes > 0,
+          `HTTP ${range.status}, ${bytes} bytes`,
+        );
+      }
+    } catch (error) {
+      record(`${probe.label} integration`, false, error instanceof Error ? error.message : String(error));
+    }
   }
 
   const mediaKey = archiveItem.key;
