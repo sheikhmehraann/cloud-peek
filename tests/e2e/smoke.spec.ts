@@ -26,11 +26,11 @@ test.describe("smoke", () => {
     expect(await cards.count()).toBeGreaterThan(5);
   });
 
-  test("Wikimedia Commons and NASA are registered and serve shelves", async ({ request }) => {
+  test("public providers are registered and serve shelves", async ({ request }) => {
     const providersResponse = await request.get("/api/providers");
     expect(providersResponse.ok()).toBeTruthy();
     const providers = await providersResponse.json();
-    for (const id of ["internet-archive", "wikimedia-commons", "nasa"]) {
+    for (const id of ["internet-archive", "wikimedia-commons", "nasa", "ted"]) {
       expect(
         providers.providers.some(
           (entry: { id: string; enabled: boolean }) => entry.id === id && entry.enabled,
@@ -47,6 +47,7 @@ test.describe("smoke", () => {
     );
     expect(shelfProviders.has("wikimedia-commons")).toBe(true);
     expect(shelfProviders.has("nasa")).toBe(true);
+    expect(shelfProviders.has("ted")).toBe(true);
 
     const searchResponse = await request.get("/api/search?q=apollo", { timeout: 90_000 });
     expect(searchResponse.ok()).toBeTruthy();

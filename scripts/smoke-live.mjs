@@ -67,7 +67,7 @@ async function main() {
   const providers = await json("/api/providers");
   const enabled = providers.providers.filter((entry) => entry.enabled);
   record("providers listed", providers.providers.length > 0, `${enabled.length} enabled`);
-  const requiredProviders = ["internet-archive", "wikimedia-commons", "nasa"];
+  const requiredProviders = ["internet-archive", "wikimedia-commons", "nasa", "ted"];
   const providerIds = new Set(providers.providers.map((entry) => entry.id));
   record(
     "built-in providers registered",
@@ -118,6 +118,7 @@ async function main() {
   const providerProbes = [
     { id: "nasa", query: "apollo", label: "NASA" },
     { id: "wikimedia-commons", query: "charlie chaplin", label: "Wikimedia Commons" },
+    { id: "ted", query: "apollo", label: "TED" },
   ];
   for (const probe of providerProbes) {
     try {

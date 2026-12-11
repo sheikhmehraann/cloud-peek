@@ -16,13 +16,15 @@ live GCP project — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the guarde
 
 ## What works
 
-- **Providers** — three built-in public-media libraries: Internet Archive (public-domain films,
-  classic TV, cartoons), Wikimedia Commons (freely licensed films and animation) and NASA (missions,
-  launches and documentaries), plus a bundled, sandboxed `Open Movies` web plugin installed on first
-  run.
+- **Providers** — four built-in public-media libraries: Internet Archive (public-domain films,
+  silent era, sci-fi, classic TV, cartoons), Wikimedia Commons (freely licensed films and
+  animation), NASA (missions, launches and documentaries) and TED (technology, science, design,
+  global issues and business talks), plus a bundled, sandboxed `Open Movies` web plugin installed
+  on first run.
 - **CloudStream-format repositories** — read `repository.json` / `plugins.json`, catalogue `.cs3`
   Android extensions and mark them incompatible instead of downloading them; install web plugins
-  published through a `webUrl` pointing at a `.webplugin.json` manifest.
+  published through a `webUrl` pointing at a `.webplugin.json` manifest. The Repositories tab also
+  ships a curated directory of popular public repositories with one-click **Add** and **Add all**.
 - **Search** — fan-out search across enabled providers with type filters, pagination and
   round-robin result merging.
 - **Details** — movies and multi-season series, episode lists, posters, metadata, cast, genres,
@@ -51,7 +53,7 @@ npm run start:local
 ```
 
 Open <http://localhost:3000>. With no configuration Cloud Peek creates `./.data/cloudpeek.db`, uses
-SQLite, enables Internet Archive, Wikimedia Commons and NASA, and installs the bundled
+SQLite, enables Internet Archive, Wikimedia Commons, NASA and TED, and installs the bundled
 `Open Movies` web plugin on first boot, so every provider is ready without setup. The database path
 is pinned to the project root even when the production server runs from `.next/standalone`. Use
 `npm run start:local -- --build` to force a rebuild and `-- --port 3200` to change the port.
@@ -178,5 +180,5 @@ Cloud Peek is licensed under the GNU General Public License v3.0 or later
 (`GPL-3.0-or-later`). See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 Streaming metadata and media are provided by third parties under their own terms. Built-in providers
-only surface public-domain or openly licensed collections (Internet Archive, Wikimedia Commons and
-NASA). Cloud Peek ships no media.
+only surface public-domain or openly licensed collections (Internet Archive, Wikimedia Commons, NASA
+and TED). Cloud Peek ships no media.

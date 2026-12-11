@@ -1,6 +1,7 @@
 import "server-only";
 import { internetArchiveProvider } from "@/lib/providers/internet-archive";
 import { nasaProvider } from "@/lib/providers/nasa";
+import { tedProvider } from "@/lib/providers/ted";
 import { wikimediaProvider } from "@/lib/providers/wikimedia";
 import { createPluginProvider } from "@/lib/plugins/provider";
 import { ensureOfficialPlugin } from "@/lib/plugins/seed";
@@ -8,7 +9,12 @@ import { listInstalledPlugins, getDisabledProviderIds } from "@/lib/db/queries";
 import type { Provider } from "@/lib/providers/types";
 import { errorMessage } from "@/lib/errors";
 
-const BUILTIN_PROVIDERS: Provider[] = [internetArchiveProvider, wikimediaProvider, nasaProvider];
+const BUILTIN_PROVIDERS: Provider[] = [
+  internetArchiveProvider,
+  wikimediaProvider,
+  nasaProvider,
+  tedProvider,
+];
 
 interface RegistrySnapshot {
   signature: string;

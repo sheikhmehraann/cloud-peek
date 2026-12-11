@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { commonsTitle } from "@/lib/providers/wikimedia";
 import { qualityLabel, streamsFromAssets } from "@/lib/providers/nasa";
+import { summaryFromTalk } from "@/lib/providers/ted";
+import { SUGGESTED_REPOSITORIES } from "@/lib/plugins/directory";
 
 describe("Wikimedia Commons parsing", () => {
   it("cleans file titles into display titles", () => {
@@ -45,5 +47,54 @@ describe("NASA asset parsing", () => {
       `${base}~large.mp4`,
     ]);
     expect(new Set(streams.sources.map((source) => source.id)).size).toBe(streams.sources.length);
+  });
+});
+
+describe("TED parsing", () => {
+  it("maps a search talk to a media summary", () => {
+    const summary = summaryFromTalk({
+      __typename: "SearchTalk",
+      slug: "apollo_robbins_the_art_of_misdirection",
+      title: "The art of misdirection",
+      description: "<p>Hailed as the greatest pickpocket in the world.</p>",
+      thumbnailUrl: "https://talkstar-photos.s3.amazonaws.com/uploads/apollo-1350x675.jpg",
+      durationSeconds: 510,
+      publishedAt: "2013-09-13T15:02:39.000Z",
+    });
+    expect(summary).toMatchObject({
+      itemId: "apollo_robbins_the_art_of_misdirection",
+      title: "The art of misdirection",
+      type: "movie",
+      year: 2013,
+      poster: "https://talkstar-photos.s3.amazonaws.com/uploads/apollo-1350x675.jpg",
+    });
+    expect(summary?.description).toBe("Hailed as the greatest pickpocket in the world.");
+  });
+
+  it("prefers a 16x9 image and rejects talks without a slug", () => {
+    const summary = summaryFromTalk({
+      slug: "sample_talk",
+      title: "Sample",
+      primaryImageSet: [
+        { url: "https://pi.tedcdn.com/portrait.jpg", aspectRatioName: "4x3" },
+        { url: "https://pi.tedcdn.com/wide.jpg", aspectRatioName: "16x9" },
+      ],
+    });
+    expect(summary?.poster).toBe("https://pi.tedcdn.com/wide.jpg");
+    expect(summaryFromTalk({ title: "No slug" })).toBeNull();
+  });
+});
+
+describe("community repository directory", () => {
+  it("lists unique HTTPS repositories with positive plugin counts", () => {
+    expect(SUGGESTED_REPOSITORIES.length).toBeGreaterThan(0);
+    const urls = new Set(SUGGESTED_REPOSITORIES.map((entry) => entry.url));
+    expect(urls.size).toBe(SUGGESTED_REPOSITORIES.length);
+    for (const entry of SUGGESTED_REPOSITORIES) {
+      expect(entry.url.startsWith("https://")).toBe(true);
+      expect(entry.url.endsWith("/repo.json")).toBe(true);
+      expect(entry.name.length).toBeGreaterThan(0);
+      expect(entry.pluginCount).toBeGreaterThan(0);
+    }
   });
 });

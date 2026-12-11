@@ -22,6 +22,7 @@ Next.js server
         ├── Internet Archive API
         ├── Wikimedia Commons API
         ├── NASA images API
+        ├── TED web pages (__NEXT_DATA__)
         └── installed web plugins (node:vm)
 ```
 

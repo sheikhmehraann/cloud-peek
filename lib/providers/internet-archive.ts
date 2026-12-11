@@ -29,7 +29,15 @@ const TV_COLLECTIONS = [
   "classic_tv_1990s",
 ];
 
-const MOVIE_COLLECTIONS = ["feature_films", "classic_cartoons", "prelinger"];
+const MOVIE_COLLECTIONS = [
+  "feature_films",
+  "classic_cartoons",
+  "prelinger",
+  "SciFi_Horror",
+  "silent_films",
+  "short_films",
+  "animationandcartoons",
+];
 const SHORT_COLLECTIONS = ["classic_cartoons", "prelinger"];
 const ALL_COLLECTIONS = [...MOVIE_COLLECTIONS, ...TV_COLLECTIONS];
 const PLAYABLE_FORMAT_CLAUSE = 'format:(MPEG4 OR "h.264" OR WebM)';
@@ -686,6 +694,14 @@ async function getHome(): Promise<ProviderHome> {
     {
       title: "Cartoons & curiosities",
       collections: SHORT_COLLECTIONS,
+    },
+    {
+      title: "Silent era",
+      collections: ["silent_films"],
+    },
+    {
+      title: "Sci-fi & horror",
+      collections: ["SciFi_Horror"],
     },
   ];
 

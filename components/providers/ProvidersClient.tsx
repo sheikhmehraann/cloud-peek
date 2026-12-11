@@ -32,6 +32,7 @@ import { useAdminToken } from "@/lib/client/useAdminToken";
 import { useToast } from "@/components/ui/ToastProvider";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { SUGGESTED_REPOSITORIES } from "@/lib/plugins/directory";
 
 type Tab = "providers" | "extensions" | "repositories";
 
@@ -158,6 +159,11 @@ export function ProvidersClient() {
     [repositories],
   );
 
+  const addedRepositoryUrls = useMemo(
+    () => new Set(repositories.map((repository) => repository.url.toLowerCase())),
+    [repositories],
+  );
+
   function handleAdminError(actionError: unknown): void {
     if (actionError instanceof ApiError && actionError.status === 401) {
       toast("Admin token rejected. Paste the deployment's ADMIN_TOKEN below and save.", "error");
@@ -248,6 +254,50 @@ export function ProvidersClient() {
       setTab("extensions");
       toast("Repository added and catalog synced", "success");
     });
+  }
+
+  async function addDirectoryRepository(entry: (typeof SUGGESTED_REPOSITORIES)[number]) {
+    await runAction(`add-directory-${entry.url}`, async () => {
+      const result = await api<{ repositories: RepositoryView[] }>("/api/repositories", {
+        method: "POST",
+        body: jsonBody({ url: entry.url }),
+      });
+      setRepositories(result.repositories);
+      toast(`${entry.name} added`, "success");
+    });
+  }
+
+  async function addAllDirectoryRepositories() {
+    const pending = SUGGESTED_REPOSITORIES.filter(
+      (entry) => !repositories.some((row) => row.url.toLowerCase() === entry.url.toLowerCase()),
+    );
+    if (pending.length === 0) {
+      toast("Every suggested repository is already added", "success");
+      return;
+    }
+    setBusy("add-all-directory");
+    let added = 0;
+    let lastError: unknown = null;
+    try {
+      for (const entry of pending) {
+        try {
+          const result = await api<{ repositories: RepositoryView[] }>("/api/repositories", {
+            method: "POST",
+            body: jsonBody({ url: entry.url }),
+          });
+          setRepositories(result.repositories);
+          added += 1;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      if (added > 0) {
+        toast(`${added} of ${pending.length} repositories added`, "success");
+      }
+      if (lastError) handleAdminError(lastError);
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function syncRepository(repository: RepositoryView) {
@@ -812,6 +862,82 @@ export function ProvidersClient() {
               </button>
             </div>
           </form>
+
+          <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-medium text-white">Community repository directory</p>
+                <p className="mt-1 max-w-2xl text-[0.68rem] leading-5 text-mist/50">
+                  Popular public CloudStream repositories. Add one to catalogue its extensions;
+                  browser-compatible web plugins become installable automatically.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void addAllDirectoryRepositories()}
+                disabled={
+                  busy === "add-all-directory" ||
+                  SUGGESTED_REPOSITORIES.every((entry) => addedRepositoryUrls.has(entry.url.toLowerCase()))
+                }
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[0.68rem] text-mist transition hover:border-accent/30 hover:text-white disabled:opacity-50"
+              >
+                {busy === "add-all-directory" ? (
+                  <LoaderCircle className="size-3 spinner" />
+                ) : (
+                  <Download className="size-3" />
+                )}
+                Add all
+              </button>
+            </div>
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+              {SUGGESTED_REPOSITORIES.map((entry) => {
+                const added = addedRepositoryUrls.has(entry.url.toLowerCase());
+                const adding = busy === `add-directory-${entry.url}`;
+                return (
+                  <div
+                    key={entry.url}
+                    className="flex items-start gap-3 rounded-xl border border-white/[0.05] bg-ink/30 p-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="text-xs font-medium text-white">{entry.name}</p>
+                        <span className="rounded-full border border-white/10 px-1.5 py-0.5 text-[0.58rem] text-mist/55">
+                          {entry.language}
+                        </span>
+                        <span className="rounded-full border border-white/10 px-1.5 py-0.5 text-[0.58rem] text-mist/55">
+                          {entry.pluginCount} plugins
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[0.65rem] leading-5 text-mist/45">
+                        {entry.description}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={added ? `${entry.name} added` : `Add ${entry.name}`}
+                      onClick={() => void addDirectoryRepository(entry)}
+                      disabled={added || adding || busy === "add-all-directory"}
+                      className={cn(
+                        "inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[0.65rem] transition disabled:opacity-60",
+                        added
+                          ? "border-accent/25 bg-accent/10 text-accent"
+                          : "border-white/10 text-mist hover:border-accent/30 hover:text-white",
+                      )}
+                    >
+                      {adding ? (
+                        <LoaderCircle className="size-3 spinner" />
+                      ) : added ? (
+                        <CheckCircle2 className="size-3" />
+                      ) : (
+                        <Plus className="size-3" />
+                      )}
+                      {added ? "Added" : "Add"}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
 
           <div className="space-y-2">
             {repositories.map((repository) => (

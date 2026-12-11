@@ -59,6 +59,7 @@ test.describe("providers, plugins and repositories", () => {
     });
     await expect(page.getByText("Wikimedia Commons").first()).toBeVisible();
     await expect(page.getByText("NASA", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("TED", { exact: true }).first()).toBeVisible();
 
     await page
       .getByRole("button", { name: /Extensions/ })

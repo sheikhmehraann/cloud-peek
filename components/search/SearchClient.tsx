@@ -143,7 +143,7 @@ export function SearchClient() {
         </h1>
         <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-mist">
           One query fans out to every enabled provider — Internet Archive, Wikimedia Commons,
-          NASA, installed plugins and any repositories you add.
+          NASA, TED, installed plugins and any repositories you add.
         </p>
 
         <form onSubmit={submit} className="relative mx-auto mt-8 max-w-2xl" role="search">
