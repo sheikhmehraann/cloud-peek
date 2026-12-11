@@ -1,0 +1,42 @@
+Cloud Peek
+Copyright (C) 2026 Cloud Peek contributors
+
+This program is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License as published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+General Public License for more details.
+
+You should have received a copy of the GNU General Public License along with this program. If not,
+see <https://www.gnu.org/licenses/>.
+
+---
+
+Third-party notices
+
+CloudStream
+  Cloud Peek's repository and plugin model is inspired by CloudStream
+  (<https://github.com/recloudstream/cloudstream>), Copyright the CloudStream contributors,
+  licensed under GPL-3.0. No CloudStream source code is included in this repository. Cloud Peek is
+  an independent implementation and is not affiliated with or endorsed by the CloudStream project.
+
+Internet Archive
+  Metadata and media are provided by the Internet Archive (<https://archive.org>). Cloud Peek
+  queries public APIs at runtime and ships no Internet Archive content. Media remains subject to
+  the Internet Archive's terms and the rights status of each item. The built-in provider targets
+  public-domain collections only.
+
+Open Movies plugin
+  The sample plugin references Blender Foundation open movies (Big Buck Bunny, Sintel, Tears of
+  Steel, Elephants Dream) and W3C sample media, each under its own licence. Cloud Peek does not
+  redistribute the media files.
+
+JavaScript dependencies
+  Next.js (MIT), React (MIT), Tailwind CSS (MIT), hls.js (Apache-2.0), Cheerio (MIT), Zod (MIT),
+  pg (MIT), lucide-react (ISC), Fontsource packages (OFL-1.1 for the fonts), Playwright
+  (Apache-2.0), Vitest (MIT). See package metadata for full licence texts.
+
+CloudStream and Android are trademarks of their respective owners. All other trademarks are the
+property of their respective owners.

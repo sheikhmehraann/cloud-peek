@@ -1,0 +1,9 @@
+{
+  "name": "Cloud Peek Official",
+  "description": "First-party providers and sandboxed web plugins for Cloud Peek.",
+  "manifestVersion": 1,
+  "iconUrl": "/icons/cloud-peek.svg",
+  "pluginLists": [
+    "/repo/plugins.json"
+  ]
+}

@@ -1,0 +1,86 @@
+name: Deploy to Cloud Run
+
+on:
+  workflow_dispatch:
+    inputs:
+      region:
+        description: Cloud Run and Artifact Registry region
+        required: true
+        default: europe-west2
+      site_url:
+        description: Public site origin (https://your-domain.example)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-cloud-run
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      INSTANCE: ${{ vars.GCP_SQL_INSTANCE }}
+      RUNTIME_SA: ${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }}
+      REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY }}
+      REGION: ${{ inputs.region }}
+      SITE_URL: ${{ inputs.site_url }}
+      IMAGE: ${{ inputs.region }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.GCP_ARTIFACT_REPOSITORY }}/app:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+
+      - name: Build image
+        run: |
+          docker build \
+            --build-arg NEXT_PUBLIC_SITE_URL="$SITE_URL" \
+            --tag "$IMAGE" \
+            .
+
+      - name: Push image
+        run: docker push "$IMAGE"
+
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy cloud-peek \
+            --project "$PROJECT_ID" \
+            --image "$IMAGE" \
+            --region "$REGION" \
+            --platform managed \
+            --allow-unauthenticated \
+            --port 8080 \
+            --memory 1Gi \
+            --cpu 1 \
+            --min-instances 0 \
+            --max-instances 4 \
+            --concurrency 40 \
+            --timeout 300 \
+            --service-account "$RUNTIME_SA" \
+            --add-cloudsql-instances "$INSTANCE" \
+            --set-secrets "SESSION_SECRET=cloudpeek-session-secret:latest,ADMIN_TOKEN=cloudpeek-admin-token:latest,DATABASE_URL=cloudpeek-database-url:latest" \
+            --set-env-vars "NEXT_PUBLIC_SITE_URL=$SITE_URL,GOOGLE_CLOUD_REGION=$REGION,PG_POOL_MAX=5,NODE_ENV=production" \
+            --labels app=cloud-peek
+
+      - name: Show service URL
+        run: |
+          gcloud run services describe cloud-peek \
+            --project "$PROJECT_ID" \
+            --region "$REGION" \
+            --format "value(status.url)"

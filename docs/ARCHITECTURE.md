@@ -1,0 +1,166 @@
+# Architecture
+
+Cloud Peek is a single Next.js application. The App Router serves React UI and Node.js route
+handlers from the same process; there is no separate backend service. Storage is abstracted behind
+a small SQL adapter so the same code runs on SQLite locally and PostgreSQL in production.
+
+## Runtime topology
+
+```
+Browser
+  │  React UI (App Router, client components)
+  │  <video> + hls.js
+  ▼
+Next.js server
+  ├── /api/home, /search, /media, /streams     provider aggregation
+  ├── /api/stream, /subtitle                   signed media proxy
+  ├── /api/library/*                           profile history/favourites
+  ├── /api/providers, /plugins, /repositories  admin management
+  └── /api/health, /settings                   diagnostics
+        │
+        ├── SQLite (node:sqlite)  or  PostgreSQL (pg)
+        ├── Internet Archive API
+        └── installed web plugins (node:vm)
+```
+
+## Request flows
+
+### Home
+
+1. `GET /api/home` reads the optional profile cookie.
+2. The provider registry loads built-in and installed/enabled plugin providers.
+3. Every active provider's `getHome()` runs in parallel with a 25 s timeout.
+4. Shelves are normalised, deduplicated and returned with per-provider errors.
+5. The first featured item is resolved through `getMediaDetails`; failures fall back to summary
+   data. Continue-watching entries are read from the profile.
+
+Home, search and detail responses are cached in-process with TTLs (10 min home, 2 min search,
+5 min details). Caches are invalidated by changing the registry signature (provider enablement or
+plugin install/uninstall) rather than globally.
+
+### Search
+
+`GET /api/search?q=&page=&type=` fans out to every active provider in parallel. Results are
+filtered by type, deduplicated by media key and merged round-robin so one provider cannot dominate
+the first page. A provider failure is returned in `providerErrors` while other results still render.
+
+### Playback
+
+1. `GET /api/streams?key=...&season=&episode=` decodes the media key and finds the provider.
+2. Details are loaded and, for series, the requested episode is selected.
+3. `getStreams()` returns direct media and subtitle URLs.
+4. Every URL is checked against the provider's `allowedMediaHosts`.
+5. Accepted URLs are signed into short-lived tokens and returned as `/api/stream?token=...` and
+   `/api/subtitle?token=...`.
+6. The browser player requests the proxy, which validates the token, re-checks the target against
+   SSRF rules, forwards the request and streams the response back.
+
+Saved progress for the exact profile/media/season/episode is included in the playback response.
+
+## Media proxy
+
+`lib/media/proxy.ts` and `lib/media/tokens.ts` implement:
+
+- HMAC-SHA256 tokens with payload `{ v, u, p, k, exp, h }` (version, upstream URL, provider id,
+  kind, expiry, host allowlist).
+- Maximum token lifetime of 24 hours; default 1 hour.
+- Constant-time signature comparison.
+- Rejection of non-HTTP(S), credentialed and private/link-local targets.
+- DNS resolution checks for private, loopback, link-local, CGNAT and unique-local ranges on every
+  request and redirect hop.
+- Provider host allowlist enforcement on redirects and on every HLS child URL.
+- Range request forwarding and `206 Partial Content` passthrough for seeking.
+- HLS playlist rewriting: segment URIs, variant playlists, `EXT-X-KEY`, `EXT-X-MAP`,
+  `EXT-X-MEDIA` and `EXT-X-I-FRAME-STREAM-INF` are rewritten through the proxy; `data:` URIs are
+  left alone.
+- Subtitle decoding (UTF-8, UTF-16LE/BE with BOM) and SRT→WebVTT conversion.
+
+## Providers
+
+`lib/providers/types.ts` defines the internal contract. A provider returns normalised objects; the
+public serialisers (`lib/providers/public.ts`) add encoded media keys and strip internal stream
+data before it reaches the browser.
+
+Built-ins are registered in `lib/providers/registry.ts`. Installed plugins are wrapped by
+`lib/plugins/provider.ts` into the same interface, so aggregation never branches on provider type.
+
+Provider enable/disable state is stored in `app_settings` and reflected in the registry signature.
+Plugin providers are identified as `plugin-<manifest id>`.
+
+## Plugin sandbox
+
+`lib/plugins/sandbox.ts` compiles plugin code with `node:vm`:
+
+- Context exposes only `module`, `exports`, `console`, `URL`, `URLSearchParams`, `TextEncoder`,
+  `TextDecoder`, `atob` and `btoa`.
+- No `process`, `require`, `fetch`, `Buffer`, filesystem or timer globals are exposed directly.
+- Code generation from strings and WebAssembly are disabled.
+- Compilation is limited to 2.5 s; method calls have per-call deadlines (20 s default).
+- The HTTP bridge is HTTPS-only, restricted to the manifest domains (wildcards allowed), limited
+  to 15 s, 4 MB responses and three redirects, and blocks private addresses.
+- HTML helpers use Cheerio with a 3 MB input cap and a 300-node selection cap.
+
+The runtime is deliberately described as **admin-trusted**. A VM escape would affect the whole
+server; only install plugins and repositories you trust. See [SECURITY.md](../SECURITY.md).
+
+## Repository sync
+
+`lib/plugins/repository.ts`:
+
+1. Normalises the repository URL (HTTPS or the built-in `/repo/repository.json` path).
+2. Fetches and validates `repository.json`.
+3. Resolves each `pluginLists` entry relative to the repository URL.
+4. Validates each plugin list and classifies entries:
+   - web-compatible when `webUrl` or `url` ends in `.webplugin.json`
+   - incompatible when it is a `.cs3`, JAR, ZIP or APK artifact
+5. Stores the catalogue as JSON with a sync timestamp and warning list.
+6. On install, fetches the web manifest, validates it, enforces an optional SHA-256 hash, fetches
+   the plugin code, checks declared domains and compiles it before persisting.
+
+The official repository ships with the app and cannot be removed. It lists one real web plugin.
+
+## Storage
+
+`lib/db/index.ts` selects SQLite or PostgreSQL from `DATABASE_URL`.
+
+| Table | Purpose |
+| --- | --- |
+| `profiles` | Anonymous profile ids |
+| `history` | Progress per profile/media/season/episode, unique constraint |
+| `favorites` | Favourites per profile/media |
+| `app_settings` | Provider enable/disable flags and profile metadata |
+| `repositories` | Repository URL, display data, cached catalogue, last sync |
+| `plugins` | Installed manifest JSON, source code, enabled flag |
+
+SQLite uses `node:sqlite`'s `DatabaseSync`; the Postgres adapter uses `pg` and rewrites `?`
+placeholders to `$n`. Migrations are idempotent `CREATE TABLE IF NOT EXISTS` statements executed on
+first DB access, and the official repository row is seeded with `ON CONFLICT DO NOTHING`.
+
+## Front end
+
+- `app/page.tsx` → `HomeClient` (featured hero, shelves, continue watching)
+- `app/search/page.tsx` → `SearchClient` (filters, pagination, suggestions)
+- `app/watch/[key]/page.tsx` → `WatchClient` + `VideoPlayer`
+- `app/library/page.tsx` → `LibraryClient` (continue, history, favourites)
+- `app/providers/page.tsx` → `ProvidersClient` (tabs for providers/extensions/repositories)
+- `app/settings/page.tsx` → `SettingsClient` (health, storage, profile reset)
+
+Client data access goes through `lib/client/api.ts` (timeouts, typed errors, admin token header)
+and types re-exported from `lib/client/types.ts`. The theme uses Tailwind CSS 4 with a dark cinema
+palette, variable fonts bundled through Fontsource, and no external image CDN dependency.
+
+## Configuration modules
+
+- `lib/config.ts` — version, site URL, admin token, SQLite path, validation
+- `lib/constants.ts` — public app name, description and repository URL
+- `lib/errors.ts` — typed application/provider/validation errors with status codes
+- `lib/api.ts` — response helpers, same-origin and admin checks, route wrapper
+
+## Design constraints
+
+- Server-only modules import `server-only` where possible. `lib/plugins/sandbox.ts` is importable
+  by tests without the client guard, but is only imported from server routes.
+- No global mutable state beyond the DB adapter and provider registry singletons, both keyed on
+  `globalThis` to survive Next.js dev reloads.
+- All provider network calls go through `safeFetch` and timeouts.
+- Browser APIs are feature-detected; unsupported HLS falls back to native playback when available.

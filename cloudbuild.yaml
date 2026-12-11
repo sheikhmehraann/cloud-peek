@@ -1,0 +1,83 @@
+# Build and deploy Cloud Peek to Cloud Run.
+#
+# Required substitutions:
+#   _SERVICE     Cloud Run service name (default: cloud-peek)
+#   _REGION      Cloud Run and Artifact Registry region (default: europe-west2)
+#   _REPOSITORY  Artifact Registry repository name (default: cloud-peek)
+#   _INSTANCE    Cloud SQL connection name: PROJECT:REGION:INSTANCE
+#   _RUNTIME_SA  Runtime service account e-mail
+#   _SITE_URL    Public origin, used for metadata and canonical links
+#
+# Secrets expected in Secret Manager (created by scripts/gcp-setup.ps1):
+#   cloudpeek-session-secret
+#   cloudpeek-admin-token
+#   cloudpeek-database-url   (postgres://user:pass@/db?host=/cloudsql/PROJECT:REGION:INSTANCE)
+#
+# Example:
+#   gcloud builds submit --config cloudbuild.yaml --substitutions=\
+#     _INSTANCE=my-project:europe-west2:cloud-peek,\
+#     _RUNTIME_SA=cloudpeek-run@my-project.iam.gserviceaccount.com,\
+#     _SITE_URL=https://cloudpeek.example.com
+
+substitutions:
+  _SERVICE: cloud-peek
+  _REGION: europe-west2
+  _REPOSITORY: cloud-peek
+  _INSTANCE: ""
+  _RUNTIME_SA: ""
+  _SITE_URL: ""
+
+steps:
+  - id: build-image
+    name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --build-arg
+      - NEXT_PUBLIC_SITE_URL=${_SITE_URL}
+      - --tag
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/app:$BUILD_ID
+      - --tag
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/app:latest
+      - .
+
+  - id: push-image
+    name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - --all-tags
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/app
+
+  - id: deploy-cloud-run
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE}
+      - --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/app:$BUILD_ID
+      - --region=${_REGION}
+      - --platform=managed
+      - --allow-unauthenticated
+      - --port=8080
+      - --memory=1Gi
+      - --cpu=1
+      - --min-instances=0
+      - --max-instances=4
+      - --concurrency=40
+      - --timeout=300
+      - --service-account=${_RUNTIME_SA}
+      - --add-cloudsql-instances=${_INSTANCE}
+      - --set-secrets=SESSION_SECRET=cloudpeek-session-secret:latest,ADMIN_TOKEN=cloudpeek-admin-token:latest,DATABASE_URL=cloudpeek-database-url:latest
+      - --set-env-vars=NEXT_PUBLIC_SITE_URL=${_SITE_URL},GOOGLE_CLOUD_REGION=${_REGION},PG_POOL_MAX=5,NODE_ENV=production
+      - --labels=app=cloud-peek
+
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/app:$BUILD_ID
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/app:latest
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_8
+  dynamicSubstitutions: true
+
+timeout: 1800s

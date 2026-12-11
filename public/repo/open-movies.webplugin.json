@@ -1,0 +1,14 @@
+{
+  "id": "open-movies",
+  "name": "Open Movies",
+  "version": "3.0.0",
+  "apiVersion": 1,
+  "description": "Openly licensed and public domain animation via the Internet Archive, with WebVTT subtitle conversion.",
+  "author": "Cloud Peek",
+  "language": "en",
+  "types": ["movie"],
+  "icon": "/icons/open-movies.svg",
+  "homepage": "https://archive.org/details/movies",
+  "entry": "open-movies.plugin.js",
+  "domains": ["archive.org", "media.w3.org"]
+}

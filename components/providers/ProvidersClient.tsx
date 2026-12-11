@@ -1,0 +1,912 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  CheckCircle2,
+  CloudCog,
+  Copy,
+  Download,
+  ExternalLink,
+  KeyRound,
+  LoaderCircle,
+  PackageCheck,
+  Plug,
+  Plus,
+  Puzzle,
+  RefreshCw,
+  ServerCog,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  TriangleAlert,
+  XCircle,
+} from "lucide-react";
+import { api, ApiError, jsonBody } from "@/lib/client/api";
+import type {
+  AppSettingsData,
+  InstalledPluginView,
+  PublicProvider,
+  RepositoryView,
+} from "@/lib/client/types";
+import { useAdminToken } from "@/lib/client/useAdminToken";
+import { useToast } from "@/components/ui/ToastProvider";
+import { formatDate } from "@/lib/format";
+import { cn } from "@/lib/cn";
+
+type Tab = "providers" | "extensions" | "repositories";
+
+interface ProvidersResponse {
+  providers: PublicProvider[];
+  errors: Record<string, string>;
+  adminProtected: boolean;
+}
+
+interface RepositoriesResponse {
+  repositories: RepositoryView[];
+  adminProtected: boolean;
+}
+
+interface PluginsResponse {
+  plugins: InstalledPluginView[];
+  adminProtected: boolean;
+}
+
+function providerIcon(provider: PublicProvider): string | null {
+  if (provider.icon) return provider.icon;
+  if (provider.id === "internet-archive") return "/icons/internet-archive.svg";
+  if (provider.id.startsWith("plugin-")) return "/icons/open-movies.svg";
+  return null;
+}
+
+function statusBadge(status: "ok" | "down" | "slow" | "beta") {
+  switch (status) {
+    case "down":
+      return "border-red-400/20 bg-red-400/10 text-red-300";
+    case "slow":
+      return "border-amber-400/20 bg-amber-400/10 text-amber-200";
+    case "beta":
+      return "border-sky-400/20 bg-sky-400/10 text-sky-200";
+    default:
+      return "border-white/10 bg-white/[0.04] text-mist";
+  }
+}
+
+export function ProvidersClient() {
+  const { toast } = useToast();
+  const { token, save } = useAdminToken();
+  const [tab, setTab] = useState<Tab>("providers");
+  const [providers, setProviders] = useState<PublicProvider[]>([]);
+  const [providerErrors, setProviderErrors] = useState<Record<string, string>>({});
+  const [repositories, setRepositories] = useState<RepositoryView[]>([]);
+  const [plugins, setPlugins] = useState<InstalledPluginView[]>([]);
+  const [settings, setSettings] = useState<AppSettingsData | null>(null);
+  const [adminProtected, setAdminProtected] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [tokenInput, setTokenInput] = useState("");
+  const [repoInput, setRepoInput] = useState("");
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    const results = await Promise.allSettled([
+      api<ProvidersResponse>("/api/providers"),
+      api<RepositoriesResponse>("/api/repositories"),
+      api<PluginsResponse>("/api/plugins"),
+      api<AppSettingsData>("/api/settings"),
+    ]);
+    const failures: string[] = [];
+
+    const providerResult = results[0];
+    if (providerResult.status === "fulfilled") {
+      const value = providerResult.value;
+      setProviders(value.providers);
+      setProviderErrors(value.errors);
+      setAdminProtected((current) => value.adminProtected || current);
+    } else {
+      failures.push("providers");
+    }
+    const repositoriesResult = results[1];
+    if (repositoriesResult.status === "fulfilled") {
+      const value = repositoriesResult.value;
+      setRepositories(value.repositories);
+      setAdminProtected((current) => value.adminProtected || current);
+    } else {
+      failures.push("repositories");
+    }
+    const pluginsResult = results[2];
+    if (pluginsResult.status === "fulfilled") {
+      const value = pluginsResult.value;
+      setPlugins(value.plugins);
+      setAdminProtected((current) => value.adminProtected || current);
+    } else {
+      failures.push("plugins");
+    }
+    const settingsResult = results[3];
+    if (settingsResult.status === "fulfilled") {
+      const value = settingsResult.value;
+      setSettings(value);
+      setAdminProtected((current) => value.adminProtected || current);
+    } else {
+      failures.push("settings");
+    }
+
+    if (failures.length === 4) {
+      setError("The provider API could not be reached. Check /api/health.");
+    } else if (failures.length > 0) {
+      setError(`Some sections failed to load: ${failures.join(", ")}.`);
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  useEffect(() => {
+    setTokenInput(token);
+  }, [token]);
+
+  const installableCount = useMemo(
+    () =>
+      repositories.reduce(
+        (count, repository) =>
+          count + (repository.catalog?.plugins.filter((plugin) => plugin.compatible).length ?? 0),
+        0,
+      ),
+    [repositories],
+  );
+
+  function handleAdminError(actionError: unknown): void {
+    if (actionError instanceof ApiError && actionError.status === 401) {
+      toast("Admin token rejected. Paste the deployment's ADMIN_TOKEN below and save.", "error");
+      return;
+    }
+    toast(
+      actionError instanceof ApiError ? actionError.message : "The action could not be completed.",
+      "error",
+    );
+  }
+
+  async function runAction(key: string, action: () => Promise<void>) {
+    setBusy(key);
+    try {
+      await action();
+    } catch (actionError) {
+      handleAdminError(actionError);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function toggleProvider(provider: PublicProvider) {
+    await runAction(`provider-${provider.id}`, async () => {
+      await api("/api/providers", {
+        method: "PATCH",
+        body: jsonBody({ id: provider.id, enabled: !provider.enabled }),
+      });
+      setProviders((current) =>
+        current.map((entry) =>
+          entry.id === provider.id ? { ...entry, enabled: !entry.enabled } : entry,
+        ),
+      );
+      toast(
+        `${provider.name} ${provider.enabled ? "disabled" : "enabled"}`,
+        "success",
+      );
+    });
+  }
+
+  async function togglePlugin(plugin: InstalledPluginView) {
+    await runAction(`plugin-${plugin.id}`, async () => {
+      await api("/api/plugins", {
+        method: "PATCH",
+        body: jsonBody({ id: plugin.id, enabled: !plugin.enabled }),
+      });
+      setPlugins((current) =>
+        current.map((entry) =>
+          entry.id === plugin.id ? { ...entry, enabled: !entry.enabled } : entry,
+        ),
+      );
+      toast(`${plugin.manifest?.name ?? plugin.id} ${plugin.enabled ? "disabled" : "enabled"}`, "success");
+    });
+  }
+
+  async function uninstallPlugin(plugin: InstalledPluginView) {
+    if (!window.confirm(`Uninstall ${plugin.manifest?.name ?? plugin.id}?`)) return;
+    await runAction(`remove-${plugin.id}`, async () => {
+      await api(`/api/plugins?id=${encodeURIComponent(plugin.id)}`, { method: "DELETE" });
+      setPlugins((current) => current.filter((entry) => entry.id !== plugin.id));
+      await loadAll();
+      toast("Plugin uninstalled", "success");
+    });
+  }
+
+  async function installPlugin(repositoryId: string, pluginKey: string, name: string) {
+    await runAction(`install-${pluginKey}`, async () => {
+      await api("/api/plugins", {
+        method: "POST",
+        body: jsonBody({ repositoryId, pluginKey }),
+      });
+      await loadAll();
+      toast(`${name} installed and enabled`, "success");
+    });
+  }
+
+  async function addRepository(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const url = repoInput.trim();
+    if (!url) return;
+    await runAction("add-repository", async () => {
+      const result = await api<{ repositories: RepositoryView[] }>("/api/repositories", {
+        method: "POST",
+        body: jsonBody({ url }),
+      });
+      setRepositories(result.repositories);
+      setRepoInput("");
+      setTab("extensions");
+      toast("Repository added and catalog synced", "success");
+    });
+  }
+
+  async function syncRepository(repository: RepositoryView) {
+    await runAction(`sync-${repository.id}`, async () => {
+      await api("/api/repositories/sync", {
+        method: "POST",
+        body: jsonBody({ id: repository.id }),
+      });
+      await loadAll();
+      toast(`${repository.name ?? repository.url} synced`, "success");
+    });
+  }
+
+  async function removeRepository(repository: RepositoryView) {
+    if (!window.confirm(`Remove repository ${repository.name ?? repository.url}?`)) return;
+    await runAction(`delete-${repository.id}`, async () => {
+      await api(`/api/repositories?id=${encodeURIComponent(repository.id)}`, { method: "DELETE" });
+      setRepositories((current) => current.filter((entry) => entry.id !== repository.id));
+      toast("Repository removed", "success");
+    });
+  }
+
+  async function saveToken(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    save(tokenInput.trim());
+    if (!tokenInput.trim()) {
+      toast("Admin token cleared from this browser", "info");
+      return;
+    }
+    try {
+      await api("/api/admin/verify", { method: "POST" });
+      toast("Admin token verified", "success");
+    } catch (verifyError) {
+      handleAdminError(verifyError);
+    }
+  }
+
+  async function copyUrl(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast("URL copied", "success");
+    } catch {
+      toast("Could not access the clipboard", "error");
+    }
+  }
+
+  if (loading && providers.length === 0) {
+    return (
+      <div className="mx-auto w-full max-w-[1300px] px-4 py-12 sm:px-6 lg:px-10">
+        <div className="skeleton h-10 w-64 rounded-xl" />
+        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div key={index} className="skeleton h-36 rounded-2xl" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-[1400px] px-4 pb-20 pt-10 sm:px-6 lg:px-10">
+      <div className="flex flex-col gap-5 border-b border-white/[0.06] pb-7 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-accent/80">
+            Control room
+          </p>
+          <h1 className="mt-2 font-display text-4xl font-semibold tracking-[-0.03em] text-white">
+            Providers &amp; plugins
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-mist">
+            Cloud Peek is provider-agnostic. Enable built-in sources, install sandboxed web
+            plugins, and add CloudStream-format repositories. Android extensions are catalogued
+            but never executed.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-mist">
+            <ServerCog className="size-3.5" />
+            {settings?.database ?? "database"}
+          </span>
+          <span className="flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-mist">
+            <Plug className="size-3.5" />
+            {providers.length} providers
+          </span>
+          <span className="flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-mist">
+            <Puzzle className="size-3.5" />
+            {installableCount} web extensions
+          </span>
+        </div>
+      </div>
+
+      {error && (
+        <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-amber-400/15 bg-amber-400/[0.05] px-4 py-3 text-xs text-amber-100/75">
+          <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-amber-300" />
+          {error}
+        </div>
+      )}
+
+      <section className="mt-6 rounded-2xl border border-white/[0.06] bg-white/[0.018] p-4 sm:p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-start gap-3">
+            <span
+              className={cn(
+                "mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl border",
+                adminProtected
+                  ? "border-amber-400/20 bg-amber-400/10 text-amber-300"
+                  : "border-accent/20 bg-accent/[0.08] text-accent",
+              )}
+            >
+              {adminProtected ? <ShieldAlert className="size-4" /> : <ShieldCheck className="size-4" />}
+            </span>
+            <div>
+              <p className="text-sm font-medium text-white">
+                {adminProtected ? "Admin token required for changes" : "Open management"}
+              </p>
+              <p className="mt-1 max-w-2xl text-xs leading-5 text-mist/70">
+                {adminProtected
+                  ? "This deployment sets ADMIN_TOKEN. The token stays in this browser's localStorage and is sent only in the x-admin-token header."
+                  : "ADMIN_TOKEN is not set, so anyone who can reach this page can manage providers and plugins. Set ADMIN_TOKEN before exposing Cloud Peek publicly."}
+              </p>
+            </div>
+          </div>
+          <form onSubmit={saveToken} className="flex w-full max-w-md items-center gap-2">
+            <div className="relative flex-1">
+              <KeyRound className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-mist" />
+              <input
+                type="password"
+                value={tokenInput}
+                onChange={(event) => setTokenInput(event.target.value)}
+                placeholder={adminProtected ? "Paste ADMIN_TOKEN" : "Optional admin token"}
+                autoComplete="off"
+                className="h-10 w-full rounded-full border border-white/10 bg-ink/60 pl-9 pr-3 text-xs text-white outline-none transition placeholder:text-mist/45 focus:border-accent/35"
+              />
+            </div>
+            <button
+              type="submit"
+              className="rounded-full bg-white/[0.07] px-4 py-2.5 text-xs font-medium text-white transition hover:bg-white/[0.12]"
+            >
+              Save
+            </button>
+          </form>
+        </div>
+        {token && (
+          <div className="mt-3 flex items-center justify-between border-t border-white/[0.05] pt-3 text-[0.68rem] text-mist/50">
+            <span className="flex items-center gap-1.5">
+              <CheckCircle2 className="size-3.5 text-accent" />
+              A token is saved in this browser
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                save("");
+                setTokenInput("");
+                toast("Admin token cleared", "info");
+              }}
+              className="transition hover:text-white"
+            >
+              Forget token
+            </button>
+          </div>
+        )}
+      </section>
+
+      <div className="mt-8 flex items-center gap-1 overflow-x-auto rounded-full border border-white/[0.08] bg-white/[0.02] p-1 sm:w-fit">
+        {(
+          [
+            { key: "providers", label: "Providers", icon: PlayIcon },
+            { key: "extensions", label: "Extensions", icon: Puzzle },
+            { key: "repositories", label: "Repositories", icon: CloudCog },
+          ] as const
+        ).map((entry) => {
+          const Icon = entry.icon;
+          return (
+            <button
+              key={entry.key}
+              type="button"
+              onClick={() => setTab(entry.key)}
+              className={cn(
+                "flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition",
+                tab === entry.key ? "bg-white/[0.09] text-white" : "text-mist hover:text-white",
+              )}
+            >
+              <Icon className="size-3.5" />
+              {entry.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {tab === "providers" && (
+        <div className="mt-6 space-y-3">
+          {providers.map((provider) => {
+            const error = providerErrors[provider.id];
+            return (
+              <div
+                key={provider.id}
+                className="flex flex-col gap-4 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 sm:flex-row sm:items-center sm:p-5"
+              >
+                <div className="flex min-w-0 flex-1 items-start gap-4">
+                  <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-white/[0.08] bg-ink">
+                    {providerIcon(provider) ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={providerIcon(provider) ?? ""}
+                        alt=""
+                        className="size-9"
+                        width={36}
+                        height={36}
+                      />
+                    ) : (
+                      <Plug className="size-5 text-mist" />
+                    )}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-display text-base font-semibold text-white">
+                        {provider.name}
+                      </h2>
+                      <span className="rounded-full border border-white/10 px-2 py-0.5 text-[0.6rem] uppercase tracking-[0.14em] text-mist/55">
+                        {provider.builtIn ? "built-in" : "plugin"} · v{provider.version}
+                      </span>
+                      {error && (
+                        <span className="rounded-full border border-red-400/20 bg-red-400/10 px-2 py-0.5 text-[0.6rem] text-red-300">
+                          load error
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 max-w-2xl text-xs leading-5 text-mist/70">
+                      {provider.description}
+                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      {provider.types.map((type) => (
+                        <span
+                          key={type}
+                          className="rounded-md border border-white/[0.08] px-1.5 py-0.5 text-[0.6rem] uppercase tracking-[0.12em] text-mist/60"
+                        >
+                          {type}
+                        </span>
+                      ))}
+                      <span className="rounded-md border border-white/[0.08] px-1.5 py-0.5 text-[0.6rem] font-mono text-mist/40">
+                        {provider.id}
+                      </span>
+                    </div>
+                    {error && <p className="mt-2 text-xs text-red-300/80">{error}</p>}
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-3 sm:pl-4">
+                  <span className={cn("text-xs", provider.enabled ? "text-accent" : "text-mist/50")}>
+                    {provider.enabled ? "Enabled" : "Disabled"}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={provider.enabled}
+                    aria-label={`Toggle ${provider.name}`}
+                    disabled={busy === `provider-${provider.id}`}
+                    onClick={() => void toggleProvider(provider)}
+                    className={cn(
+                      "relative h-6 w-11 rounded-full border transition disabled:opacity-50",
+                      provider.enabled
+                        ? "border-accent/40 bg-accent/25"
+                        : "border-white/10 bg-white/[0.04]",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "absolute top-0.5 size-[18px] rounded-full bg-white transition-all",
+                        provider.enabled ? "left-[21px] bg-accent" : "left-0.5",
+                      )}
+                    />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {tab === "extensions" && (
+        <div className="mt-6 space-y-8">
+          {plugins.length > 0 && (
+            <section>
+              <h2 className="font-display text-lg font-semibold text-white">Installed plugins</h2>
+              <div className="mt-3 space-y-2">
+                {plugins.map((plugin) => (
+                  <div
+                    key={plugin.id}
+                    className="flex flex-col gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 sm:flex-row sm:items-center"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-medium text-white">
+                          {plugin.manifest?.name ?? plugin.id}
+                        </p>
+                        <span className="rounded-full border border-white/10 px-2 py-0.5 text-[0.6rem] uppercase tracking-[0.12em] text-mist/55">
+                          {plugin.manifest?.version ? `v${plugin.manifest.version}` : "broken"}
+                        </span>
+                        {plugin.broken && (
+                          <span className="rounded-full border border-red-400/20 bg-red-400/10 px-2 py-0.5 text-[0.6rem] text-red-300">
+                            invalid
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-xs text-mist/65">
+                        {plugin.manifest?.description ?? plugin.error}
+                      </p>
+                      {plugin.manifest && (
+                        <p className="mt-1.5 font-mono text-[0.62rem] text-mist/35">
+                          {plugin.manifest.domains.join(" · ")}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void togglePlugin(plugin)}
+                        disabled={busy === `plugin-${plugin.id}` || plugin.broken}
+                        className={cn(
+                          "rounded-full border px-3 py-1.5 text-xs font-medium transition disabled:opacity-50",
+                          plugin.enabled
+                            ? "border-accent/30 bg-accent/[0.08] text-accent"
+                            : "border-white/10 text-mist hover:text-white",
+                        )}
+                      >
+                        {busy === `plugin-${plugin.id}` ? "Working…" : plugin.enabled ? "Enabled" : "Disabled"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void uninstallPlugin(plugin)}
+                        disabled={busy === `remove-${plugin.id}`}
+                        className="grid size-8 place-items-center rounded-full border border-white/10 text-mist transition hover:border-red-400/30 hover:text-red-300 disabled:opacity-50"
+                        aria-label={`Uninstall ${plugin.id}`}
+                      >
+                        {busy === `remove-${plugin.id}` ? (
+                          <LoaderCircle className="size-3.5 spinner" />
+                        ) : (
+                          <Trash2 className="size-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {repositories.map((repository) => (
+            <section key={repository.id} className="rounded-2xl border border-white/[0.06] bg-white/[0.015] p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.05] pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-display text-base font-semibold text-white">
+                      {repository.catalog?.repositoryName ?? repository.name ?? "Repository"}
+                    </h2>
+                    {repository.syncError && (
+                      <span className="rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-0.5 text-[0.6rem] text-amber-200">
+                        sync error
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 max-w-2xl text-xs leading-5 text-mist/60">
+                    {repository.catalog?.repositoryDescription ?? repository.description ?? repository.url}
+                  </p>
+                  <p className="mt-2 font-mono text-[0.62rem] text-mist/30">
+                    synced {formatDate(repository.lastSyncedAt)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void syncRepository(repository)}
+                    disabled={busy === `sync-${repository.id}`}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-xs text-mist transition hover:text-white disabled:opacity-50"
+                  >
+                    {busy === `sync-${repository.id}` ? (
+                      <LoaderCircle className="size-3.5 spinner" />
+                    ) : (
+                      <RefreshCw className="size-3.5" />
+                    )}
+                    Sync
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void copyUrl(repository.url)}
+                    className="grid size-8 place-items-center rounded-full border border-white/10 text-mist transition hover:text-white"
+                    aria-label="Copy repository URL"
+                  >
+                    <Copy className="size-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {repository.catalog?.warnings.map((warning) => (
+                <p key={warning} className="mt-3 text-xs text-amber-200/70">
+                  {warning}
+                </p>
+              ))}
+
+              {repository.catalog && repository.catalog.plugins.length > 0 ? (
+                <div className="mt-4 grid gap-2 lg:grid-cols-2">
+                  {repository.catalog.plugins.map((plugin) => {
+                    const installed = plugins.some(
+                      (entry) => entry.manifest?.name === plugin.name,
+                    );
+                    const instalBusy = busy === `install-${plugin.key}`;
+                    return (
+                      <div
+                        key={plugin.key}
+                        className="rounded-xl border border-white/[0.06] bg-ink/40 p-3.5"
+                      >
+                        <div className="flex items-start gap-3">
+                          <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-white/[0.08] bg-white/[0.03]">
+                            {plugin.iconUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={plugin.iconUrl} alt="" className="size-7 rounded" />
+                            ) : (
+                              <Puzzle className="size-4 text-mist" />
+                            )}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p className="text-sm font-medium text-white">{plugin.name}</p>
+                              <span
+                                className={cn(
+                                  "rounded-full border px-1.5 py-0.5 text-[0.55rem] uppercase tracking-[0.1em]",
+                                  statusBadge(plugin.status),
+                                )}
+                              >
+                                {plugin.status}
+                              </span>
+                              {plugin.language && (
+                                <span className="text-[0.6rem] uppercase text-mist/40">
+                                  {plugin.language}
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-1 line-clamp-2 text-[0.7rem] leading-5 text-mist/55">
+                              {plugin.description ?? "No description supplied."}
+                            </p>
+                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={cn(
+                                  "rounded-md border px-1.5 py-0.5 text-[0.58rem] font-medium",
+                                  plugin.compatible
+                                    ? "border-accent/20 bg-accent/[0.06] text-accent/80"
+                                    : "border-white/10 text-mist/45",
+                                )}
+                              >
+                                {plugin.compatible ? "web compatible" : "Android / incompatible"}
+                              </span>
+                              {plugin.types.map((type) => (
+                                <span
+                                  key={type}
+                                  className="rounded-md border border-white/[0.07] px-1.5 py-0.5 text-[0.58rem] text-mist/40"
+                                >
+                                  {type}
+                                </span>
+                              ))}
+                            </div>
+                            {!plugin.compatible && plugin.incompatibilityReason && (
+                              <p className="mt-2 text-[0.65rem] leading-5 text-mist/45">
+                                {plugin.incompatibilityReason}
+                              </p>
+                            )}
+                            <div className="mt-3 flex items-center gap-2">
+                              {installed ? (
+                                <span className="inline-flex items-center gap-1.5 text-[0.68rem] text-accent/80">
+                                  <PackageCheck className="size-3.5" />
+                                  Installed
+                                </span>
+                              ) : plugin.compatible ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void installPlugin(repository.id, plugin.key, plugin.name)
+                                  }
+                                  disabled={instalBusy}
+                                  className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3 py-1.5 text-[0.68rem] font-medium text-white transition hover:bg-accent hover:text-ink disabled:opacity-50"
+                                >
+                                  {instalBusy ? (
+                                    <LoaderCircle className="size-3 spinner" />
+                                  ) : (
+                                    <Download className="size-3" />
+                                  )}
+                                  Install
+                                </button>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 text-[0.65rem] text-mist/40">
+                                  <XCircle className="size-3" />
+                                  Not installable here
+                                </span>
+                              )}
+                              {plugin.webManifestUrl && (
+                                <a
+                                  href={plugin.webManifestUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="grid size-6 place-items-center rounded-full text-mist/40 transition hover:text-white"
+                                  aria-label="Open plugin manifest"
+                                >
+                                  <ExternalLink className="size-3" />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="mt-4 text-xs text-mist/50">
+                  No plugins found in this repository. Sync it or check the repository source.
+                </p>
+              )}
+            </section>
+          ))}
+          {repositories.length === 0 && (
+            <p className="rounded-2xl border border-white/[0.06] p-6 text-center text-sm text-mist">
+              No repositories configured. Add one in the Repositories tab.
+            </p>
+          )}
+        </div>
+      )}
+
+      {tab === "repositories" && (
+        <div className="mt-6 space-y-5">
+          <form
+            onSubmit={addRepository}
+            className="flex flex-col gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 sm:flex-row sm:items-center"
+          >
+            <div className="flex-1">
+              <label htmlFor="repo-url" className="text-xs font-medium text-white">
+                Add a CloudStream-format repository
+              </label>
+              <p className="mt-1 text-[0.68rem] leading-5 text-mist/50">
+                HTTPS URL to a repository.json manifest. Cloud Peek reads its plugin lists,
+                validates entries, and marks Android extensions as incompatible rather than
+                downloading them.
+              </p>
+            </div>
+            <div className="flex w-full gap-2 sm:max-w-md">
+              <input
+                id="repo-url"
+                type="url"
+                value={repoInput}
+                onChange={(event) => setRepoInput(event.target.value)}
+                placeholder="https://example.com/repository.json"
+                className="h-10 min-w-0 flex-1 rounded-full border border-white/10 bg-ink/60 px-4 text-xs text-white outline-none transition placeholder:text-mist/35 focus:border-accent/35"
+              />
+              <button
+                type="submit"
+                disabled={busy === "add-repository" || !repoInput.trim()}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-semibold text-ink transition hover:bg-accent-soft disabled:opacity-50"
+              >
+                {busy === "add-repository" ? (
+                  <LoaderCircle className="size-3.5 spinner" />
+                ) : (
+                  <Plus className="size-3.5" />
+                )}
+                Add
+              </button>
+            </div>
+          </form>
+
+          <div className="space-y-2">
+            {repositories.map((repository) => (
+              <div
+                key={repository.id}
+                className="flex flex-col gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 sm:flex-row sm:items-center"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-white">
+                    {repository.catalog?.repositoryName ?? repository.name ?? "Unnamed repository"}
+                  </p>
+                  <p className="mt-1 truncate font-mono text-[0.65rem] text-mist/40">
+                    {repository.url}
+                  </p>
+                  <p className="mt-1 text-[0.65rem] text-mist/45">
+                    Last synced {formatDate(repository.lastSyncedAt)}
+                    {repository.catalog
+                      ? ` · ${repository.catalog.plugins.length} plugins`
+                      : " · not synced"}
+                  </p>
+                  {repository.syncError && (
+                    <p className="mt-1 text-[0.68rem] text-amber-200/70">{repository.syncError}</p>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void syncRepository(repository)}
+                    disabled={busy === `sync-${repository.id}`}
+                    className="grid size-8 place-items-center rounded-full border border-white/10 text-mist transition hover:text-white disabled:opacity-50"
+                    aria-label="Sync repository"
+                  >
+                    {busy === `sync-${repository.id}` ? (
+                      <LoaderCircle className="size-3.5 spinner" />
+                    ) : (
+                      <RefreshCw className="size-3.5" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void copyUrl(repository.url)}
+                    className="grid size-8 place-items-center rounded-full border border-white/10 text-mist transition hover:text-white"
+                    aria-label="Copy repository URL"
+                  >
+                    <Copy className="size-3.5" />
+                  </button>
+                  {repository.url !== "/repo/repository.json" && (
+                    <button
+                      type="button"
+                      onClick={() => void removeRepository(repository)}
+                      disabled={busy === `delete-${repository.id}`}
+                      className="grid size-8 place-items-center rounded-full border border-white/10 text-mist transition hover:border-red-400/30 hover:text-red-300 disabled:opacity-50"
+                      aria-label="Remove repository"
+                    >
+                      {busy === `delete-${repository.id}` ? (
+                        <LoaderCircle className="size-3.5 spinner" />
+                      ) : (
+                        <Trash2 className="size-3.5" />
+                      )}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="rounded-2xl border border-sky-400/10 bg-sky-400/[0.03] p-4">
+            <p className="text-xs font-medium text-sky-100/80">How repository compatibility works</p>
+            <p className="mt-1.5 text-[0.7rem] leading-6 text-mist/55">
+              CloudStream repositories publish a <code className="text-white/70">plugins.json</code>{" "}
+              list. Entries point at JVM <code className="text-white/70">.cs3</code> artifacts that
+              depend on Android and DEX loading, so they cannot execute in a Windows browser.
+              Cloud Peek accepts the same repository format for discovery, and installs only entries
+              that point to a <code className="text-white/70">.webplugin.json</code> manifest
+              through <code className="text-white/70">webUrl</code>. A repository author can publish
+              both side by side.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className="mt-12 flex items-center gap-2 border-t border-white/[0.06] pt-5 text-[0.68rem] text-mist/40">
+        <PackageCheck className="size-3.5" />
+        Plugin code runs in an isolated VM with a 20 second execution budget and declared domain
+        allowlists.
+      </div>
+    </div>
+  );
+}
+
+function PlayIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2">
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="m10 9 5 3-5 3V9Z" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}

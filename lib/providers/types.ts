@@ -1,0 +1,167 @@
+export type MediaType = "movie" | "series";
+
+export interface ProviderManifest {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  language: string;
+  types: MediaType[];
+  builtIn: boolean;
+  icon?: string | null;
+  homepage?: string | null;
+  capabilities: {
+    home: boolean;
+    search: boolean;
+    subtitles: boolean;
+    hls: boolean;
+  };
+}
+
+export interface MediaSummary {
+  itemId: string;
+  title: string;
+  type: MediaType;
+  year?: number | null;
+  poster?: string | null;
+  description?: string | null;
+}
+
+export interface Episode {
+  id: string;
+  title: string;
+  season: number;
+  number: number;
+  poster?: string | null;
+  description?: string | null;
+  durationSeconds?: number | null;
+  /** Opaque, server-side payload used to resolve streams. Never sent to clients. */
+  streamData?: string;
+}
+
+export interface Season {
+  number: number;
+  episodes: Episode[];
+}
+
+export interface MediaDetails extends MediaSummary {
+  backdrop?: string | null;
+  genres?: string[];
+  cast?: string[];
+  rating?: number | null;
+  runtimeMinutes?: number | null;
+  seasons?: Season[];
+  trailerUrl?: string | null;
+  /** Opaque, server-side payload used to resolve streams. Never sent to clients. */
+  streamData?: string;
+}
+
+export interface StreamSource {
+  id: string;
+  url: string;
+  quality: string;
+  label: string;
+  type: "mp4" | "webm" | "hls";
+}
+
+export interface SubtitleSource {
+  id: string;
+  url: string;
+  label: string;
+  language: string;
+  format: "srt" | "vtt";
+  default?: boolean;
+}
+
+export interface ResolvedStreams {
+  sources: StreamSource[];
+  subtitles: SubtitleSource[];
+}
+
+export interface ProviderShelf {
+  title: string;
+  items: MediaSummary[];
+}
+
+export interface ProviderHome {
+  shelves: ProviderShelf[];
+  featured?: MediaSummary | null;
+}
+
+export interface SearchOptions {
+  type?: MediaType | "all";
+}
+
+export interface SearchResultPage {
+  items: MediaSummary[];
+  hasNext: boolean;
+}
+
+export interface Provider {
+  manifest: ProviderManifest;
+  /** Domains this provider is allowed to read media/subtitles from. Subdomains match. */
+  allowedMediaHosts: string[];
+  getHome(): Promise<ProviderHome>;
+  search(query: string, page: number, options?: SearchOptions): Promise<SearchResultPage>;
+  getDetails(itemId: string): Promise<MediaDetails>;
+  getStreams(details: MediaDetails, episode?: Episode): Promise<ResolvedStreams>;
+}
+
+// ---------- Public DTOs returned by the API ----------
+
+export interface PublicProvider {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  builtIn: boolean;
+  enabled: boolean;
+  icon?: string | null;
+  types: MediaType[];
+}
+
+export interface PublicSummary {
+  key: string;
+  provider: { id: string; name: string };
+  title: string;
+  type: MediaType;
+  year?: number | null;
+  poster?: string | null;
+}
+
+export interface PublicShelf {
+  id: string;
+  title: string;
+  provider: { id: string; name: string };
+  items: PublicSummary[];
+}
+
+export interface PublicEpisode {
+  id: string;
+  title: string;
+  season: number;
+  number: number;
+  poster?: string | null;
+  durationSeconds?: number | null;
+}
+
+export interface PublicSeason {
+  number: number;
+  episodes: PublicEpisode[];
+}
+
+export interface PublicDetails extends PublicSummary {
+  description?: string | null;
+  backdrop?: string | null;
+  genres?: string[];
+  cast?: string[];
+  rating?: number | null;
+  runtimeMinutes?: number | null;
+  seasons?: PublicSeason[];
+}
+
+export interface ProviderFailure {
+  providerId: string;
+  providerName: string;
+  message: string;
+}

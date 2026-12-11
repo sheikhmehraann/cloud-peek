@@ -1,0 +1,127 @@
+# Testing
+
+Cloud Peek has three test layers plus offline asset validation.
+
+## Unit tests (Vitest)
+
+```bash
+npm test
+npm run test:watch
+```
+
+Coverage targets the security- and correctness-critical modules that do not need a browser:
+
+| File | What it covers |
+| --- | --- |
+| `tests/unit/archive.test.ts` | Internet Archive metadata parsing, movie/series detection, duplicate encode grouping, season folders, Lucene sanitising |
+| `tests/unit/tokens.test.ts` | HMAC stream tokens, tampering, expiry, kind confusion, oversized lifetimes |
+| `tests/unit/subtitles.test.ts` | SRT→WebVTT timestamps, BOM/CRLF handling, UTF-16 decoding |
+| `tests/unit/ssrf.test.ts` | Private IPv4/IPv6 classification, scheme/port/credential rejection, allowlist matching |
+| `tests/unit/hls.test.ts` | HLS segment, variant, key and map rewriting; `data:` passthrough |
+| `tests/unit/plugin-sandbox.test.ts` | VM compilation, global isolation, required methods, domain/HTTPS enforcement, Cheerio helpers |
+| `tests/unit/plugins.test.ts` | CloudStream `.cs3` classification, web manifest validation, repository URL normalisation |
+| `tests/unit/media-id.test.ts` | URL-safe media key round-trips, malformed keys, stable ids |
+
+Run a single file with `npx vitest run tests/unit/tokens.test.ts`.
+
+## Offline plugin validation
+
+```bash
+npm run validate:plugins
+```
+
+Parses the shipped repository, plugin list and manifest, then compiles the plugin entry in the real
+sandbox. This catches broken JSON, schema drift, missing files and syntax errors without starting a
+server.
+
+Add it to pre-release checks; CI runs it on every push.
+
+## End-to-end tests (Playwright)
+
+```bash
+npm run e2e
+```
+
+The Playwright config builds the app, starts the standalone server on port `3100` with an isolated
+SQLite database at `./.data/e2e.db`, and runs against a real browser. Local runs use installed
+Google Chrome; CI uses Playwright's bundled Chromium. Tests call the real Internet Archive and the
+built-in `Open Movies` plugin, so they require outbound network access.
+
+Useful switches:
+
+```bash
+E2E_PORT=3200 npm run e2e          # different port
+E2E_USE_DEV=1 npm run e2e          # run the dev server instead of a build
+E2E_SKIP_BUILD=1 npm run e2e       # reuse an existing build (starts it for you)
+npx playwright test tests/e2e/smoke.spec.ts
+npx playwright show-report
+```
+
+| Spec | What it proves |
+| --- | --- |
+| `smoke.spec.ts` | Health endpoint, home shelves render, navigation and headings |
+| `catalog.spec.ts` | Search UI + API, watch page, signed stream (HTTP 206 Range), subtitle VTT proxy, favourite persistence |
+| `library.spec.ts` | History/continue/favourites rendering, percentage/remaining time, profile reset clears data |
+| `providers.spec.ts` | Official repository catalogue, web plugin install, plugin search/streams, provider page tabs, provider toggle restore, unsafe repository rejection |
+
+The suite is deliberately serial (`workers: 1`) because it shares one SQLite file and browser
+profile. It cleans up mutations it creates (favourites, provider enablement) where practical.
+
+### Troubleshooting E2E
+
+- **Browser not found** — install Chrome, or remove `channel` in `playwright.config.ts` and run
+  `npx playwright install chromium`.
+- **Port already in use** — set `E2E_PORT` or stop the previous server.
+- **`next start` warning** — the project uses `output: "standalone"`; use
+  `scripts/start-standalone.mjs` (the config already does).
+- **Slow first run** — the Internet Archive API can take several seconds. Tests use 90 s timeouts.
+- **Stale data** — delete `./.data/e2e.db` to start from a clean profile/repository state.
+
+## Type checking and build
+
+```bash
+npm run typecheck
+npm run build
+```
+
+`typecheck` is a strict `tsc --noEmit`. The production build also type-checks. Both are required in
+CI.
+
+## CI
+
+`.github/workflows/ci.yml` runs on pushes and pull requests:
+
+1. `npm ci`
+2. `npm run typecheck`
+3. `npm test`
+4. `npm run validate:plugins`
+5. `npm run build`
+6. Playwright Chromium install + `npm run e2e`
+
+`E2E_SKIP_BUILD=1` lets the E2E job reuse the build produced in step 5. A separate deploy workflow
+is manual-only and requires GCP Workload Identity Federation configuration; see
+[DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Manual QA checklist
+
+Before tagging a release, verify in a real browser:
+
+- [ ] Home renders hero and at least three shelves; Refresh works.
+- [ ] Search with an empty query is rejected; type filters work; paging loads more.
+- [ ] A movie opens, plays, seeks, changes quality, toggles subtitles and enters fullscreen/PiP.
+- [ ] Resuming a partially watched title prompts and seeks to the saved position.
+- [ ] A series episode plays; autoplay-next appears at the end and advances.
+- [ ] Removing a history entry and "clear all" update Continue watching.
+- [ ] Favourite toggles from watch and library pages.
+- [ ] Providers: disable/enable Internet Archive; install/uninstall Open Movies; sync the official
+      repository; add a bad URL and see a clear error.
+- [ ] Settings: health check passes; reset profile requires confirmation and clears data.
+- [ ] `ADMIN_TOKEN` set: mutations fail with 401 until the token is saved in the browser.
+- [ ] Mobile viewport: navigation sheet, rails and player controls remain usable.
+
+## Known test limitations
+
+- No coverage for DRM (not supported).
+- E2E depends on third-party network availability; provider outages can fail catalogue tests.
+- The Postgres adapter is exercised only in deployment/smoke checks, not in the default unit run.
+- VM isolation is tested for obvious escapes, not formally verified.

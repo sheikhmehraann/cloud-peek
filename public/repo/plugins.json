@@ -1,0 +1,20 @@
+[
+  {
+    "name": "Open Movies",
+    "internalName": "OpenMoviesWeb",
+    "version": 3,
+    "apiVersion": "1",
+    "url": "/repo/open-movies.webplugin.json",
+    "webUrl": "/repo/open-movies.webplugin.json",
+    "status": 1,
+    "authors": ["Cloud Peek"],
+    "description": "Openly licensed and public domain animation through the Internet Archive, plus W3C sample videos. A complete example of the Cloud Peek web plugin API.",
+    "repositoryUrl": "https://archive.org/",
+    "tvTypes": ["Movie"],
+    "language": "en",
+    "iconUrl": "/icons/open-movies.svg",
+    "fileSize": "web",
+    "runtime": "Web",
+    "note": "CloudStream Android extensions cannot run in a browser; this repository entry points at a Cloud Peek web plugin manifest instead."
+  }
+]

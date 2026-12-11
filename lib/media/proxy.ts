@@ -1,0 +1,182 @@
+import "server-only";
+import { verifyMediaToken, proxiedUrl } from "@/lib/media/tokens";
+import { safeFetch, UnsafeUrlError } from "@/lib/net/ssrf";
+import { readBytesLimited, readTextLimited } from "@/lib/net/read";
+import { isHlsPlaylist, rewriteHlsPlaylist } from "@/lib/media/hls";
+import { decodeSubtitleBytes, toWebVtt } from "@/lib/media/subtitles";
+
+const PLAYLIST_MAX_BYTES = 8 * 1024 * 1024;
+const SUBTITLE_MAX_BYTES = 10 * 1024 * 1024;
+
+const CORS_HEADERS = {
+  "access-control-allow-origin": "*",
+  "access-control-expose-headers": "Content-Length, Content-Range, Accept-Ranges",
+};
+
+function forbidden(reason: string): Response {
+  return new Response(JSON.stringify({ error: reason }), {
+    status: 403,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
+}
+
+function upstreamError(status: number): Response {
+  return new Response(JSON.stringify({ error: "Upstream media request failed" }), {
+    status: status >= 400 && status < 500 ? status : 502,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
+}
+
+function isAllowedRange(value: string | null): value is string {
+  return !!value && /^bytes=\d*-\d*$/.test(value);
+}
+
+function mediaHeaders(upstream: Response): Headers {
+  const headers = new Headers(CORS_HEADERS);
+  const copy = [
+    "content-type",
+    "content-range",
+    "accept-ranges",
+    "last-modified",
+    "etag",
+  ];
+  for (const name of copy) {
+    const value = upstream.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  const contentEncoding = upstream.headers.get("content-encoding");
+  const contentLength = upstream.headers.get("content-length");
+  if (contentLength && !contentEncoding) headers.set("content-length", contentLength);
+  if (!headers.has("accept-ranges")) headers.set("accept-ranges", "bytes");
+  headers.set("cache-control", "private, max-age=3600");
+  return headers;
+}
+
+export async function handleStreamProxy(request: Request, token: string): Promise<Response> {
+  const verified = verifyMediaToken(token, "stream");
+  if (!verified.ok) return forbidden(verified.reason);
+  const tokenPayload = verified.payload;
+  const allowedHosts = tokenPayload.h ?? [];
+
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new Response("Method not allowed", { status: 405 });
+  }
+
+  const upstreamHeaders: Record<string, string> = {
+    "user-agent": "CloudPeek/0.1 media proxy",
+    accept: "*/*",
+  };
+  const range = request.headers.get("range");
+  if (isAllowedRange(range)) upstreamHeaders.range = range;
+
+  let upstream: Response;
+  try {
+    const result = await safeFetch(
+      tokenPayload.u,
+      {
+        method: request.method,
+        headers: upstreamHeaders,
+        signal: request.signal,
+      },
+      { allowlist: allowedHosts, maxRedirects: 4 },
+    );
+    upstream = result.response;
+  } catch (error) {
+    if (error instanceof UnsafeUrlError) return forbidden(error.message);
+    if (request.signal.aborted) return new Response(null, { status: 499 });
+    return upstreamError(502);
+  }
+
+  if (upstream.status >= 400) {
+    await upstream.body?.cancel();
+    return upstreamError(upstream.status);
+  }
+
+  const contentType = upstream.headers.get("content-type");
+  const finalUrl = upstream.url || tokenPayload.u;
+
+  if (isHlsPlaylist(contentType, finalUrl)) {
+    try {
+      const playlist = await readTextLimited(upstream, PLAYLIST_MAX_BYTES);
+      const rewritten = rewriteHlsPlaylist(playlist, finalUrl, {
+        proxyUrl: (url) => proxiedUrl(url, tokenPayload.p, "stream", allowedHosts),
+      });
+      return new Response(rewritten, {
+        status: 200,
+        headers: {
+          ...CORS_HEADERS,
+          "content-type": "application/vnd.apple.mpegurl; charset=utf-8",
+          "cache-control": "no-store",
+        },
+      });
+    } catch {
+      await upstream.body?.cancel();
+      return upstreamError(502);
+    }
+  }
+
+  return new Response(request.method === "HEAD" ? null : upstream.body, {
+    status: upstream.status,
+    headers: mediaHeaders(upstream),
+  });
+}
+
+export async function handleSubtitleProxy(request: Request, token: string): Promise<Response> {
+  const verified = verifyMediaToken(token, "subtitle");
+  if (!verified.ok) return forbidden(verified.reason);
+  const tokenPayload = verified.payload;
+  const allowedHosts = tokenPayload.h ?? [];
+
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new Response("Method not allowed", { status: 405 });
+  }
+
+  let upstream: Response;
+  try {
+    const result = await safeFetch(
+      tokenPayload.u,
+      {
+        method: "GET",
+        headers: { "user-agent": "CloudPeek/0.1 subtitle proxy", accept: "*/*" },
+        signal: request.signal,
+      },
+      { allowlist: allowedHosts, maxRedirects: 3 },
+    );
+    upstream = result.response;
+  } catch (error) {
+    if (error instanceof UnsafeUrlError) return forbidden(error.message);
+    return upstreamError(502);
+  }
+
+  if (!upstream.ok) {
+    await upstream.body?.cancel();
+    return upstreamError(upstream.status);
+  }
+
+  try {
+    const bytes = await readBytesLimited(upstream, SUBTITLE_MAX_BYTES);
+    if (request.method === "HEAD") {
+      return new Response(null, {
+        status: 200,
+        headers: {
+          ...CORS_HEADERS,
+          "content-type": "text/vtt; charset=utf-8",
+          "cache-control": "private, max-age=3600",
+        },
+      });
+    }
+    const text = decodeSubtitleBytes(bytes);
+    const vtt = toWebVtt(text);
+    return new Response(vtt, {
+      status: 200,
+      headers: {
+        ...CORS_HEADERS,
+        "content-type": "text/vtt; charset=utf-8",
+        "content-disposition": "inline",
+        "cache-control": "private, max-age=3600",
+      },
+    });
+  } catch {
+    return upstreamError(502);
+  }
+}
