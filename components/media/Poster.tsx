@@ -28,11 +28,20 @@ export function Poster({
 }) {
   const [failed, setFailed] = useState(false);
   const showImage = src && !failed;
+  // Callers often position the poster with `absolute inset-0`. Emitting
+  // `relative` as well makes Tailwind's cascade pick one arbitrarily and can
+  // collapse the poster to zero height, so only add a default when the caller
+  // did not provide a position utility.
+  const callerPositions = className
+    ?.split(/\s+/)
+    .some((value) => /^(?:absolute|fixed|relative|sticky)$/.test(value));
+  const position = callerPositions ? "" : "relative";
 
   return (
     <div
       className={cn(
-        "poster-fallback relative isolate overflow-hidden bg-panel",
+        "poster-fallback isolate overflow-hidden bg-panel",
+        position,
         className,
       )}
     >

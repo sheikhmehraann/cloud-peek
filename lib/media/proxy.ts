@@ -32,9 +32,10 @@ function isAllowedRange(value: string | null): value is string {
 }
 
 // Internet Archive and other upstreams occasionally answer 429/5xx or drop a
-// connection. One short retry turns a transient blip into a normal playback
-// start without masking persistent failures.
+// connection. A couple of short retries turn a transient blip into a normal
+// playback start without masking persistent failures.
 const TRANSIENT_UPSTREAM = new Set([408, 425, 429, 500, 502, 503, 504]);
+const UPSTREAM_ATTEMPTS = 3;
 
 async function fetchUpstream(
   url: string,
@@ -43,7 +44,7 @@ async function fetchUpstream(
   maxRedirects: number,
 ): Promise<Response> {
   let lastError: unknown = new Error("Upstream request failed");
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < UPSTREAM_ATTEMPTS; attempt++) {
     try {
       const result = await safeFetch(url, init, { allowlist, maxRedirects });
       if (!TRANSIENT_UPSTREAM.has(result.response.status)) return result.response;
@@ -53,7 +54,9 @@ async function fetchUpstream(
       lastError = error;
       if (init.signal?.aborted) throw error;
     }
-    if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 300));
+    if (attempt < UPSTREAM_ATTEMPTS - 1) {
+      await new Promise((resolve) => setTimeout(resolve, 350 * (attempt + 1)));
+    }
   }
   throw lastError;
 }

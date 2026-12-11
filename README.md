@@ -17,7 +17,7 @@ live GCP project — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the guarde
 ## What works
 
 - **Providers** — built-in Internet Archive provider (public-domain films, classic TV, cartoons)
-  and an installable, sandboxed web plugin (`Open Movies`).
+  plus a bundled, sandboxed `Open Movies` web plugin that is installed on first run.
 - **CloudStream-format repositories** — read `repository.json` / `plugins.json`, catalogue `.cs3`
   Android extensions and mark them incompatible instead of downloading them; install web plugins
   published through a `webUrl` pointing at a `.webplugin.json` manifest.
@@ -49,9 +49,10 @@ npm run start:local
 ```
 
 Open <http://localhost:3000>. With no configuration Cloud Peek creates `./.data/cloudpeek.db`, uses
-SQLite and starts with the Internet Archive provider enabled. The official web plugin repository is
-seeded automatically. Use `npm run start:local -- --build` to force a rebuild and `-- --port 3200`
-to change the port.
+SQLite, enables the Internet Archive provider and installs the bundled `Open Movies` web plugin on
+first boot, so both providers are ready without setup. The database path is pinned to the project
+root even when the production server runs from `.next/standalone`. Use
+`npm run start:local -- --build` to force a rebuild and `-- --port 3200` to change the port.
 
 For development with hot reload:
 

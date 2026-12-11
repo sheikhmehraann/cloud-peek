@@ -1,6 +1,7 @@
 import "server-only";
 import { internetArchiveProvider } from "@/lib/providers/internet-archive";
 import { createPluginProvider } from "@/lib/plugins/provider";
+import { ensureOfficialPlugin } from "@/lib/plugins/seed";
 import { listInstalledPlugins, getDisabledProviderIds } from "@/lib/db/queries";
 import type { Provider } from "@/lib/providers/types";
 import { errorMessage } from "@/lib/errors";
@@ -22,6 +23,7 @@ const globalForRegistry = globalThis as unknown as { __cloudPeekRegistry?: Regis
 const registryGlobal: RegistryGlobal = (globalForRegistry.__cloudPeekRegistry ??= {});
 
 async function buildSnapshot(): Promise<RegistrySnapshot> {
+  await ensureOfficialPlugin();
   const [installed, disabledIds] = await Promise.all([
     listInstalledPlugins(true),
     getDisabledProviderIds(),

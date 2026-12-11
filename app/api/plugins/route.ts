@@ -24,8 +24,10 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   return route(async () => {
-    const installed = await listInstalledPlugins(false);
+    // Seed the bundled official plugin before listing (the provider registry
+    // performs the one-time install when it is missing).
     const registry = await getProviderRegistry();
+    const installed = await listInstalledPlugins(false);
     const plugins = installed.map((plugin) => {
       try {
         const manifest = webPluginManifestSchema.parse(JSON.parse(plugin.manifestJson));

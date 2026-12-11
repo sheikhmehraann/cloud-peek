@@ -6,6 +6,7 @@
  */
 import { cpSync, existsSync } from "node:fs";
 import { spawn } from "node:child_process";
+import path from "node:path";
 
 const root = process.cwd();
 const standalone = ".next/standalone";
@@ -27,11 +28,20 @@ if (existsSync(".next/static")) {
 const port = process.env.PORT ?? "3000";
 const hostname = process.env.HOSTNAME ?? "0.0.0.0";
 
+// Next.js standalone `server.js` calls process.chdir(".next/standalone"), so a
+// relative SQLITE_PATH would create a second database inside .next that is
+// deleted on every rebuild. Pin the default to the project root instead.
+const env = { ...process.env, PORT: port, HOSTNAME: hostname };
+const hasDatabaseUrl = Boolean(process.env.DATABASE_URL?.trim());
+if (!hasDatabaseUrl && !process.env.SQLITE_PATH?.trim()) {
+  env.SQLITE_PATH = path.join(root, ".data", "cloudpeek.db");
+}
+
 console.log(`[start-standalone] listening on http://${hostname}:${port}`);
 
 const child = spawn(process.execPath, [`${standalone}/server.js`], {
   stdio: "inherit",
-  env: { ...process.env, PORT: port, HOSTNAME: hostname },
+  env,
 });
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
