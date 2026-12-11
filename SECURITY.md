@@ -121,6 +121,10 @@ you trust, and protect `ADMIN_TOKEN`.
   hosts. A malicious plugin can be a denial-of-service vector.
 - Cloud Run's default request timeout is 300 s; long media transfers rely on client Range requests
   and may be re-established by the player.
+- `npm audit` reports moderate transitive `css-what` selector-parsing advisories through Cheerio.
+  There is no non-breaking upstream fix at the time of writing; plugin HTML is capped at 3 MB and
+  selector use is limited to admin-trusted plugin code, which bounds exposure. Re-check after
+  Cheerio updates.
 - Dependencies should be monitored with `npm audit`; the project intentionally ships no automatic
   telemetry.
 

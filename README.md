@@ -1,5 +1,8 @@
 # Cloud Peek
 
+[![CI](https://github.com/sheikhmehraann/cloud-peek/actions/workflows/ci.yml/badge.svg)](https://github.com/sheikhmehraann/cloud-peek/actions/workflows/ci.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
+
 A browser-native streaming front end with a CloudStream-inspired provider, repository and plugin
 system. Built with Next.js, React and TypeScript; runs on a laptop with SQLite or on Google Cloud
 Run with Cloud SQL Postgres.
