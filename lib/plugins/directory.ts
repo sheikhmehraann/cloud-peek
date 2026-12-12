@@ -12,6 +12,8 @@ export interface SuggestedRepository {
   description: string;
   language: string;
   pluginCount: number;
+  /** Part of the six-repository bundle that CloudStream Pro seeds on first install. */
+  proDefault?: boolean;
 }
 
 export const SUGGESTED_REPOSITORIES: SuggestedRepository[] = [
@@ -21,6 +23,47 @@ export const SUGGESTED_REPOSITORIES: SuggestedRepository[] = [
     description: "Large multilingual repository with English, Hindi and regional providers.",
     language: "Multilingual",
     pluginCount: 93,
+    proDefault: true,
+  },
+  {
+    url: "https://raw.githubusercontent.com/self-similarity/MegaRepo/builds/repo.json",
+    name: "MegaRepo",
+    description: "CloudStream Pro's bundled community repository.",
+    language: "Multilingual",
+    pluginCount: 1,
+    proDefault: true,
+  },
+  {
+    url: "https://raw.githubusercontent.com/CranberrySoup/AniyomiCompatExtension/master/repo.json",
+    name: "Aniyomi Compat",
+    description: "Runs compatible Aniyomi/Mihon extensions inside CloudStream.",
+    language: "Anime",
+    pluginCount: 1,
+    proDefault: true,
+  },
+  {
+    url: "https://raw.githubusercontent.com/SaurabhKaperwan/CSX/builds/CS.json",
+    name: "CSX / Desi",
+    description: "Indian and Bollywood providers, seeded by CloudStream Pro.",
+    language: "Hindi",
+    pluginCount: 5,
+    proDefault: true,
+  },
+  {
+    url: "https://raw.githubusercontent.com/mouradchaouche/cloudstream-frenchrepo/main/repo.json",
+    name: "AMSC French",
+    description: "French-language films and series providers.",
+    language: "French",
+    pluginCount: 7,
+    proDefault: true,
+  },
+  {
+    url: "https://raw.githubusercontent.com/Gian-Fr/ItalianProvider/builds/repo.json",
+    name: "Italian providers",
+    description: "Italian film and series providers.",
+    language: "Italian",
+    pluginCount: 2,
+    proDefault: true,
   },
   {
     url: "https://raw.githubusercontent.com/Kraptor123/Cs-Karma/master/repo.json",

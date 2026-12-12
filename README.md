@@ -24,7 +24,9 @@ live GCP project — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the guarde
 - **CloudStream-format repositories** — read `repository.json` / `plugins.json`, catalogue `.cs3`
   Android extensions and mark them incompatible instead of downloading them; install web plugins
   published through a `webUrl` pointing at a `.webplugin.json` manifest. The Repositories tab also
-  ships a curated directory of popular public repositories with one-click **Add** and **Add all**.
+  ships a curated directory of popular public repositories with one-click **Add** and **Add all**,
+  accepts CloudStream Pro short codes such as `864`, and can add CloudStream Pro's six default
+  repositories in one click.
 - **Search** — fan-out search across enabled providers with type filters, pagination and
   round-robin result merging.
 - **Details** — movies and multi-season series, episode lists, posters, metadata, cast, genres,

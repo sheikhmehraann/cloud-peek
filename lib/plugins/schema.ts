@@ -212,6 +212,22 @@ export function classifyCloudstreamPlugin(
   };
 }
 
+const REPOSITORY_SHORTCODES: Record<string, string> = {
+  "864": "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/builds/repo.json",
+  phisher:
+    "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/builds/repo.json",
+  mega: "https://raw.githubusercontent.com/self-similarity/MegaRepo/builds/repo.json",
+  megarepo: "https://raw.githubusercontent.com/self-similarity/MegaRepo/builds/repo.json",
+  aniyomi:
+    "https://raw.githubusercontent.com/CranberrySoup/AniyomiCompatExtension/master/repo.json",
+  aniyomicompat:
+    "https://raw.githubusercontent.com/CranberrySoup/AniyomiCompatExtension/master/repo.json",
+  csx: "https://raw.githubusercontent.com/SaurabhKaperwan/CSX/builds/CS.json",
+  desi: "https://raw.githubusercontent.com/SaurabhKaperwan/CSX/builds/CS.json",
+  french: "https://raw.githubusercontent.com/mouradchaouche/cloudstream-frenchrepo/main/repo.json",
+  italian: "https://raw.githubusercontent.com/Gian-Fr/ItalianProvider/builds/repo.json",
+};
+
 export function normalizeRepositoryUrl(raw: string): string {
   const value = raw.trim();
   if (!value) throw new ValidationError("Repository URL is required");
@@ -223,11 +239,13 @@ export function normalizeRepositoryUrl(raw: string): string {
     }
     return value;
   }
+  const shortcode = REPOSITORY_SHORTCODES[value.toLowerCase()];
+  if (shortcode) return shortcode;
   let url: URL;
   try {
     url = new URL(value);
   } catch {
-    throw new ValidationError("Repository URL must be an absolute HTTPS URL");
+    throw new ValidationError("Repository URL must be an HTTPS URL or a known short code");
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") {
     throw new ValidationError("Repository URL must use HTTP(S)");

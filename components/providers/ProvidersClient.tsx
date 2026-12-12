@@ -267,15 +267,19 @@ export function ProvidersClient() {
     });
   }
 
-  async function addAllDirectoryRepositories() {
-    const pending = SUGGESTED_REPOSITORIES.filter(
+  async function addDirectoryEntries(
+    entries: typeof SUGGESTED_REPOSITORIES,
+    busyKey: string,
+    label: string,
+  ) {
+    const pending = entries.filter(
       (entry) => !repositories.some((row) => row.url.toLowerCase() === entry.url.toLowerCase()),
     );
     if (pending.length === 0) {
-      toast("Every suggested repository is already added", "success");
+      toast(`${label} already added`, "success");
       return;
     }
-    setBusy("add-all-directory");
+    setBusy(busyKey);
     let added = 0;
     let lastError: unknown = null;
     try {
@@ -292,12 +296,24 @@ export function ProvidersClient() {
         }
       }
       if (added > 0) {
-        toast(`${added} of ${pending.length} repositories added`, "success");
+        toast(`${label}: ${added} of ${pending.length} repositories added`, "success");
       }
       if (lastError) handleAdminError(lastError);
     } finally {
       setBusy(null);
     }
+  }
+
+  async function addAllDirectoryRepositories() {
+    await addDirectoryEntries(SUGGESTED_REPOSITORIES, "add-all-directory", "Community directory");
+  }
+
+  async function addCloudStreamProDefaults() {
+    await addDirectoryEntries(
+      SUGGESTED_REPOSITORIES.filter((entry) => entry.proDefault),
+      "add-pro-defaults",
+      "CloudStream Pro bundle",
+    );
   }
 
   async function syncRepository(repository: RepositoryView) {
@@ -834,18 +850,21 @@ export function ProvidersClient() {
                 Add a CloudStream-format repository
               </label>
               <p className="mt-1 text-[0.68rem] leading-5 text-mist/50">
-                HTTPS URL to a repository.json manifest. Cloud Peek reads its plugin lists,
-                validates entries, and marks Android extensions as incompatible rather than
-                downloading them.
+                Paste an HTTPS repository.json URL, or use a CloudStream Pro short code such as{" "}
+                <code className="text-white/70">864</code>,{" "}
+                <code className="text-white/70">phisher</code>, <code className="text-white/70">mega</code>,{" "}
+                <code className="text-white/70">csx</code>, <code className="text-white/70">french</code> or{" "}
+                <code className="text-white/70">italian</code>. Android extensions are catalogued but
+                never downloaded.
               </p>
             </div>
             <div className="flex w-full gap-2 sm:max-w-md">
               <input
                 id="repo-url"
-                type="url"
+                type="text"
                 value={repoInput}
                 onChange={(event) => setRepoInput(event.target.value)}
-                placeholder="https://example.com/repository.json"
+                placeholder="https://example.com/repository.json or 864"
                 className="h-10 min-w-0 flex-1 rounded-full border border-white/10 bg-ink/60 px-4 text-xs text-white outline-none transition placeholder:text-mist/35 focus:border-accent/35"
               />
               <button
@@ -889,6 +908,36 @@ export function ProvidersClient() {
                 Add all
               </button>
             </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/15 bg-accent/[0.04] px-3 py-2.5">
+              <div className="min-w-0">
+                <p className="text-[0.7rem] font-medium text-white">
+                  XKiLLER&apos;s CloudStream Pro bundle
+                </p>
+                <p className="mt-0.5 text-[0.63rem] leading-5 text-mist/50">
+                  CloudStream Pro seeds these six repositories on a fresh Android install. They run
+                  Android <code className="text-white/60">.cs3</code> plugins, so Cloud Peek
+                  catalogues them without executing them.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void addCloudStreamProDefaults()}
+                disabled={
+                  busy === "add-pro-defaults" ||
+                  SUGGESTED_REPOSITORIES.filter((entry) => entry.proDefault).every((entry) =>
+                    addedRepositoryUrls.has(entry.url.toLowerCase()),
+                  )
+                }
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-accent/25 bg-accent/10 px-3 py-1.5 text-[0.68rem] font-medium text-accent transition hover:bg-accent/15 disabled:opacity-50"
+              >
+                {busy === "add-pro-defaults" ? (
+                  <LoaderCircle className="size-3 spinner" />
+                ) : (
+                  <ShieldCheck className="size-3" />
+                )}
+                Add 6 defaults
+              </button>
+            </div>
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               {SUGGESTED_REPOSITORIES.map((entry) => {
                 const added = addedRepositoryUrls.has(entry.url.toLowerCase());
@@ -901,6 +950,11 @@ export function ProvidersClient() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <p className="text-xs font-medium text-white">{entry.name}</p>
+                        {entry.proDefault && (
+                          <span className="rounded-full border border-accent/20 bg-accent/[0.07] px-1.5 py-0.5 text-[0.58rem] text-accent/90">
+                            Pro default
+                          </span>
+                        )}
                         <span className="rounded-full border border-white/10 px-1.5 py-0.5 text-[0.58rem] text-mist/55">
                           {entry.language}
                         </span>
@@ -916,7 +970,9 @@ export function ProvidersClient() {
                       type="button"
                       aria-label={added ? `${entry.name} added` : `Add ${entry.name}`}
                       onClick={() => void addDirectoryRepository(entry)}
-                      disabled={added || adding || busy === "add-all-directory"}
+                      disabled={
+                        added || adding || busy === "add-all-directory" || busy === "add-pro-defaults"
+                      }
                       className={cn(
                         "inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[0.65rem] transition disabled:opacity-60",
                         added

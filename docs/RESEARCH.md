@@ -87,6 +87,53 @@ The provider reads the public `advancedsearch.php` and `metadata/<identifier>` e
 MP4/WebM video files, groups multi-file TV items into seasons and episodes, and exposes SubRip /
 WebVTT sidecar files as subtitles. It does not scrape or bypass paywalls, logins or DRM.
 
+## Browser and web forks examined
+
+CloudStream itself is Android-only, but several forks expose a browser front end. All of them keep
+plugin execution outside the browser:
+
+- **SusyBegula/cloudstream-web-unofficial** — a standalone extraction of the "Modern Web Client"
+  from `cloudstream-desktop-unofficial`. A Vite/React front end talks to a Kotlin/Ktor server that
+  loads `.cs3` Dalvik plugins on the JVM: it extracts `classes.dex`, converts it with dex2jar,
+  rewrites Kotlin inline-class method names with ASM, and loads the result through a
+  `URLClassLoader`. `PluginSecurityVerifier` blocks `ProcessBuilder`, `java.io.File`,
+  reflection/invoke, `Runtime.exec/load/exit`, `URL.openStream/openConnection`, raw
+  `HttpURLConnection` and three-argument `Class.forName`. The server also uses `ffprobe`/`ffmpeg`
+  to transcode HEVC for browsers. It is a self-hosted LAN server, not a static site, and it still
+  executes third-party JVM bytecode with a denylist rather than a browser sandbox.
+- **sherazi5110/stream-goat** (formerly CloudStream for Linux) — Compose Multiplatform builds for
+  Android, Windows, macOS and Linux, plus a web build. Its `webapp/app.js` is a static client that
+  consumes Stremio add-on manifests directly and stores state in IndexedDB/Google Drive. The source
+  states plainly that CloudStream extensions cannot run in a browser and need the native apps or
+  the server web app. The web version therefore drops `.cs3` support entirely.
+- **XKILLER2006Y/cloudstream-pro** — an Android/TV fork with a hardened Compose UI. Its extension
+  system is the upstream one: `.cs3` files loaded by `PluginManager`. See the next section for its
+  default repository bundle.
+
+The pattern is consistent: every browser-capable fork either runs plugins on a JVM server or
+abandons them for web-native sources. None executes `.cs3` in the browser, which confirms Cloud
+Peek's discovery-only compatibility approach.
+
+## XKiLLER CloudStream Pro extension defaults
+
+`app/src/main/java/com/lagradost/cloudstream3/plugins/RepositoryManager.kt` seeds a fresh install:
+
+- `DEFAULT_REPOSITORY_CODE = "864"` resolves to **Phisher Repo**
+  (`phisher98/cloudstream-extensions-phisher`, `builds/repo.json`).
+- `CS_REPOS` contains six repositories: Phisher, MegaRepo, Aniyomi Compat, CSX/Desi, AMSC French
+  and Italian providers.
+- `getRepositories()` writes that bundle to `REPOSITORIES_KEY` the first time it runs, then returns
+  it merged with `PREBUILT_REPOSITORIES`, deduplicated by URL.
+- `parseRepoUrl()` accepts short codes (`864`, `phisher`, `mega`, `megarepo`, `aniyomi`,
+  `aniyomicompat`, `csx`, `desi`, `french`, `italian`), strips `cloudstreamrepo://` and
+  `https://cs.repo/` prefixes, and prepends `https://` to bare domains.
+- Installation still downloads `.cs3` artifacts through `PluginManager`; the defaults only decide
+  which repositories appear out of the box.
+
+Cloud Peek adopts the interoperable parts: `normalizeRepositoryUrl` resolves the same short codes,
+and the curated directory marks those six repositories as Pro defaults with a one-click
+"Add 6 defaults" action. The `.cs3` artifacts remain catalogue-only.
+
 ## Known limits
 
 - No DRM playback.
@@ -99,6 +146,9 @@ WebVTT sidecar files as subtitles. It does not scrape or bypass paywalls, logins
 ## References
 
 - CloudStream repository: <https://github.com/recloudstream/cloudstream>
+- CloudStream Web (unofficial): <https://github.com/SusyBegula/cloudstream-web-unofficial>
+- Stream Goat: <https://github.com/sherazi5110/stream-goat>
+- CloudStream Pro (XKiLLER2006Y): <https://github.com/XKILLER2006Y/cloudstream-pro>
 - GNU GPL v3: <https://www.gnu.org/licenses/gpl-3.0.html>
 - Internet Archive advanced search: <https://archive.org/advancedsearch.php>
 - Internet Archive metadata API: <https://archive.org/developers/md-read.html>

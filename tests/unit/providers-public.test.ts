@@ -92,7 +92,7 @@ describe("community repository directory", () => {
     expect(urls.size).toBe(SUGGESTED_REPOSITORIES.length);
     for (const entry of SUGGESTED_REPOSITORIES) {
       expect(entry.url.startsWith("https://")).toBe(true);
-      expect(entry.url.endsWith("/repo.json")).toBe(true);
+      expect(entry.url.endsWith(".json")).toBe(true);
       expect(entry.name.length).toBeGreaterThan(0);
       expect(entry.pluginCount).toBeGreaterThan(0);
     }

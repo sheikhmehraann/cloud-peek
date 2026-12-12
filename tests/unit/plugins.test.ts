@@ -86,4 +86,17 @@ describe("CloudStream repository compatibility", () => {
       "https://example.com/repository.json",
     );
   });
+
+  it("resolves CloudStream Pro repository short codes", () => {
+    expect(normalizeRepositoryUrl("864")).toBe(
+      "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/builds/repo.json",
+    );
+    expect(normalizeRepositoryUrl("Phisher")).toBe(normalizeRepositoryUrl("864"));
+    expect(normalizeRepositoryUrl("MEGA")).toContain("self-similarity/MegaRepo");
+    expect(normalizeRepositoryUrl("aniyomi")).toContain("AniyomiCompatExtension");
+    expect(normalizeRepositoryUrl("csx")).toContain("SaurabhKaperwan/CSX");
+    expect(normalizeRepositoryUrl("french")).toContain("cloudstream-frenchrepo");
+    expect(normalizeRepositoryUrl("italian")).toContain("ItalianProvider");
+    expect(() => normalizeRepositoryUrl("not-a-real-code")).toThrow();
+  });
 });
