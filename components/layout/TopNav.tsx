@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Home, Layers, LibraryBig, Search, Settings2 } from "lucide-react";
+import { Compass, Home, Layers, LibraryBig, Search, Settings2 } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { cn } from "@/lib/cn";
 
 const NAV = [
   { href: "/", label: "Home", icon: Home },
+  { href: "/browse", label: "Browse", icon: Compass },
   { href: "/search", label: "Search", icon: Search },
   { href: "/library", label: "Library", icon: LibraryBig },
   { href: "/providers", label: "Providers", icon: Layers },

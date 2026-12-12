@@ -197,7 +197,10 @@ Torrent results are resolved server-side:
    advancing without firing `waiting`.
 
 The home page builds six catalogue-wide shelves from the addon manifest (`top`, `year` and
-`imdbRating` for movies and series) plus thirteen genre shelves, 24 titles each. Without a season
+`imdbRating` for movies and series) plus thirteen genre shelves, 24 titles each. The `/browse` page
+goes past the curated shelves: `/api/catalogue` passes Cinemeta's `skip` parameter as
+`(page - 1) * 50`, filters by `genre`, and supports `popular` (`top`), `top` (`imdbRating`) and
+`new` (`year`) ordering, so every catalogue title is reachable. Without a season
 in the URL, series playback resolves to the first real season: Cinemeta exposes "Specials" as
 season 0, and defaulting to it returned almost no torrents. Merged search results are ranked by
 title relevance instead of round-robin interleaving, then de-duplicated across providers.
@@ -221,13 +224,27 @@ Vidlink for a direct HTTP stream whenever Cinemeta supplies a TMDB id:
 4. The route fetches the manifest server-side, rewrites every `SegmentTemplate` (both
    `initialization` and `media`) into signed same-origin URLs that carry `$RepresentationID$` and
    `$Number%05d$` as query parameters, substitutes those parameters per segment request, and streams
-   the CDN bytes back with Range passthrough. Templates using `$Time$` or `$Bandwidth$` are rejected
-   instead of being rewritten into links that cannot resolve.
-5. The player attaches the result with `dash.js`. The free edge currently serves a 480p HEVC ladder,
-   so the source sits behind probed torrents: HEVC decoding depends on the browser and the OS codec
-   bundle, and a decode failure fails over to the next ranked release instead of stopping playback.
-6. Captions (`.srt`) go through `/api/subtitle`, which proxies them and converts to WebVTT, so the
+   the CDN bytes back. Templates using `$Time$` or `$Bandwidth$` are rejected instead of being
+   rewritten into links that cannot resolve.
+5. The edge is slow on a cold title and fast afterwards: measured manifest fetches took 5.7 s cold,
+   the first 1.5 MB video segment 16–28 s, and later segments 0.2–8 s. `lib/providers/vidlink-cache.ts`
+   therefore keeps the manifest (60 s) and segments (10 min, 96 MB LRU) in memory, prewarms the
+   manifest, both init segments and the opening three segments of each adaptation set when the watch
+   page resolves a source, and deduplicates concurrent downloads of one segment into a single
+   upstream session shared by the prewarm and the player. Cold segments stream through to the
+   browser; only completed bodies are cached, and cache hits are served locally with Range slicing.
+6. The player attaches the result with `dash.js`, buffering up to 30 s (45 s at top quality) so the
+   prefetch can run ahead of the playhead, with a 20 s attach deadline. The free edge currently
+   serves a 480p HEVC ladder (`bandwidth="500000"` video, 128 kbps audio), so a stalled CDN is a
+   bandwidth problem, not a codec one; a decode failure still fails over to the next ranked release.
+7. Captions (`.srt`) go through `/api/subtitle`, which proxies them and converts to WebVTT, so the
    CDN's CORS policy never matters.
+
+Sources are ranked by measured health, not by reputation. `lib/providers/stream-rank.ts` assigns a
+tier — `ready` (proven to deliver bytes), `slow`, `unproven`, `dead` — and sorts within a tier. An
+HTTP source starts at `slow`; a torrent only outranks it after the engine measures ≥ 1.5 MB/s. A
+swarm that yields no first chunk within the probe window is marked `dead`, kept in the list for a
+manual retry, and never used for automatic failover.
 
 ## Running permanently on Windows
 

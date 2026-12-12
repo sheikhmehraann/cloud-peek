@@ -29,10 +29,56 @@ function jsonError(status: number, message: string): Response {
 
 const STREAM_CHUNK_BYTES = 8 * 1024 * 1024;
 const PREFETCH_BYTES = 8 * 1024 * 1024;
+/**
+ * A browser that receives response headers and then no bytes sits on a black
+ * frame indefinitely. Wait for the first real chunk here so a dead swarm turns
+ * into a 504 the player can fail over from in seconds.
+ */
+const FIRST_BYTE_DEADLINE_MS = 9_000;
+/** Remuxing needs ffmpeg to probe the input before it writes the init segment. */
+const REMUX_START_DEADLINE_MS = 12_000;
 
 function contentTypeFor(name: string): string {
   if (/\.webm$/i.test(name)) return "video/webm";
   return "video/mp4";
+}
+
+/**
+ * Resolve the stream only after it has produced a byte, then hand the same
+ * stream to the response with that byte pushed back. Returns null when the
+ * deadline passes first.
+ */
+async function firstChunkWithin(stream: Readable, deadlineMs: number): Promise<Readable | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (ready: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      stream.removeListener("data", onData);
+      stream.removeListener("end", onEnd);
+      stream.removeListener("error", onError);
+      if (!ready) {
+        stream.destroy();
+        resolve(null);
+        return;
+      }
+      stream.pause();
+      resolve(stream);
+    };
+    const onData = (chunk: Buffer) => {
+      stream.pause();
+      stream.unshift(chunk);
+      finish(true);
+    };
+    const onEnd = () => finish(false);
+    const onError = () => finish(false);
+    const timer = setTimeout(() => finish(false), deadlineMs);
+    timer.unref?.();
+    stream.once("data", onData);
+    stream.once("end", onEnd);
+    stream.once("error", onError);
+  });
 }
 
 function nodeStreamToWeb(
@@ -83,13 +129,26 @@ export async function GET(request: Request) {
       }
       const input = readTorrentFile(opened.file, 0, opened.size - 1);
       const { stream, process: child } = remuxToFragmentedMp4(input, ffmpeg);
-      request.signal.addEventListener("abort", () => child.kill("SIGKILL"), { once: true });
+      const abort = () => {
+        child.kill("SIGKILL");
+        input.destroy();
+      };
+      request.signal.addEventListener("abort", abort, { once: true });
       child.on("error", (error) => {
         console.warn(`[torrent] remux failed: ${errorMessage(error)}`);
         input.destroy();
       });
       child.on("close", () => input.destroy());
-      return new Response(nodeStreamToWeb(stream, request.signal), {
+      const started = await firstChunkWithin(stream, REMUX_START_DEADLINE_MS);
+      if (!started) {
+        request.signal.removeEventListener("abort", abort);
+        abort();
+        return jsonError(
+          504,
+          "The swarm did not deliver enough data for ffmpeg to start this release",
+        );
+      }
+      return new Response(nodeStreamToWeb(started, request.signal), {
         status: 200,
         headers: {
           ...CORS_HEADERS,
@@ -111,6 +170,13 @@ export async function GET(request: Request) {
     // requests the next range when this one completes.
     const end = Math.min(requestedEnd, start + STREAM_CHUNK_BYTES - 1);
     const stream = readTorrentFile(opened.file, start, end);
+    const started = await firstChunkWithin(stream, FIRST_BYTE_DEADLINE_MS);
+    if (!started) {
+      return jsonError(
+        504,
+        "No peer shared this byte range in time — the swarm looks dead",
+      );
+    }
     const length = end - start + 1;
 
     // Only read ahead once this response has fully reached the browser. Doing
@@ -126,7 +192,7 @@ export async function GET(request: Request) {
       );
     };
 
-    return new Response(nodeStreamToWeb(stream, request.signal, readAhead), {
+    return new Response(nodeStreamToWeb(started, request.signal, readAhead), {
       status: range ? 206 : 200,
       headers: {
         ...CORS_HEADERS,

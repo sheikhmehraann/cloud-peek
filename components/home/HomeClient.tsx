@@ -118,6 +118,32 @@ export function HomeClient() {
       <div className={`space-y-10 ${data.featured ? "mt-2" : "mt-10"}`}>
         <ContinueWatching items={data.continue} />
 
+        <div className="mx-auto flex w-full max-w-[1500px] flex-wrap items-center justify-between gap-3 px-4 sm:px-6 lg:px-10">
+          <div>
+            <h2 className="font-display text-xl font-semibold text-white sm:text-2xl">
+              Everything on the catalogue
+            </h2>
+            <p className="mt-1 text-xs text-mist">
+              The shelves below are only the start. Page through the full worldwide movie and
+              series catalogue, filter by genre and keep loading.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/browse?type=movie"
+              className="glass-soft rounded-full px-4 py-2 text-xs font-medium text-white transition hover:border-accent/30"
+            >
+              Browse all movies
+            </Link>
+            <Link
+              href="/browse?type=series"
+              className="glass-soft rounded-full px-4 py-2 text-xs font-medium text-white transition hover:border-accent/30"
+            >
+              Browse all series
+            </Link>
+          </div>
+        </div>
+
         {hasContent ? (
           data.shelves.map((shelf) => <MediaRail key={shelf.id} shelf={shelf} />)
         ) : (

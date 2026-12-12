@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Layers, LibraryBig, Search, Settings } from "lucide-react";
+import { Compass, Home, Layers, LibraryBig, Search, Settings } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 const ITEMS = [
   { href: "/", label: "Home", icon: Home },
+  { href: "/browse", label: "Browse", icon: Compass },
   { href: "/search", label: "Search", icon: Search },
   { href: "/library", label: "Library", icon: LibraryBig },
   { href: "/providers", label: "Providers", icon: Layers },

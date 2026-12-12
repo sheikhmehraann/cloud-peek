@@ -26,6 +26,7 @@ Coverage targets the security- and correctness-critical modules that do not need
 | `tests/unit/search-rank.test.ts` | Relevance ranking, duplicate collapsing and provider tie-breaks |
 | `tests/unit/mp4.test.ts` | MP4 `moov` atom detection, fast-start and non-fast-start layouts |
 | `tests/unit/vidlink.test.ts` | DASH `SegmentTemplate` substitution, manifest rewriting, placeholder rejection, CDN host matching |
+| `tests/unit/stream-rank.test.ts` | Health tiers, HTTP vs measured torrent ordering, dead-swarm demotion, availability flags |
 
 Run a single file with `npx vitest run tests/unit/tokens.test.ts`.
 
@@ -49,11 +50,12 @@ npm run smoke -- --base https://your-deployment.example
 ```
 
 `scripts/smoke-live.mjs` exercises a **running** instance over HTTP: health, provider listing,
-home shelves, search, media details, stream sources, an HTTP Range request through the media proxy,
-a Vidlink DASH manifest and init segment through `/api/vidlink`, subtitle conversion,
-history/favourite persistence, continue watching, repository sync, plugin install, plugin search,
-plugin playback, provider enable/disable, and profile reset. It exits non-zero on failure and is the
-fastest way to prove a deployment (local or Cloud Run) is working.
+home shelves, the paginated browse catalogue (pages, genres, movies and series), search, media
+details, stream sources, an HTTP Range request through the media proxy, a Vidlink DASH manifest and
+init segment through `/api/vidlink`, subtitle conversion, history/favourite persistence, continue
+watching, repository sync, plugin install, plugin search, plugin playback, provider
+enable/disable, and profile reset. It exits non-zero on failure and is the fastest way to prove a
+deployment (local or Cloud Run) is working.
 
 Set `ADMIN_TOKEN` in the environment when the instance is admin-protected; the repository-sync and
 provider-toggle checks use it. Without it those two checks are skipped, everything else still runs.
@@ -130,6 +132,7 @@ is manual-only and requires GCP Workload Identity Federation configuration; see
 Before tagging a release, verify in a real browser:
 
 - [ ] Home renders hero and at least three shelves; Refresh works.
+- [ ] Browse pages through movies and series, changes sort and genre, and page 2 shows new titles.
 - [ ] Search with an empty query is rejected; type filters work; paging loads more.
 - [ ] A movie opens, plays, seeks, changes quality, toggles subtitles and enters fullscreen/PiP.
 - [ ] Resuming a partially watched title prompts and seeks to the saved position.

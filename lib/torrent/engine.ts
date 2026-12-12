@@ -9,13 +9,19 @@ import { moovBytesOf } from "@/lib/torrent/mp4";
 
 const MAX_ENGINES = 10;
 const IDLE_TTL_MS = 30 * 60 * 1000;
-const METADATA_TIMEOUT_MS = 45_000;
-const PROBE_METADATA_MS = 12_000;
-const PROBE_PEER_WAIT_MS = 1_000;
-const PROBE_FIRST_BYTE_MS = 3_000;
-const PROBE_WINDOW_MS = 2_000;
-const PROBE_SAMPLE_BYTES = 4 * 1024 * 1024;
+const METADATA_TIMEOUT_MS = 25_000;
+const PROBE_METADATA_MS = 6_000;
+const PROBE_PEER_WAIT_MS = 600;
+const PROBE_FIRST_BYTE_MS = 2_500;
+const PROBE_WINDOW_MS = 1_200;
+const PROBE_SAMPLE_BYTES = 2 * 1024 * 1024;
 const PROBE_TTL_MS = 5 * 60 * 1000;
+/**
+ * A dead swarm is usually dead because the trackers are blocked, not because
+ * the release is bad, but retrying every watch-page reload burns a minute of
+ * metadata discovery per title. Re-check quickly instead.
+ */
+const PROBE_NEGATIVE_TTL_MS = 90 * 1000;
 
 export interface TorrentTarget {
   infoHash: string;
@@ -446,7 +452,10 @@ export async function probeTorrent(target: TorrentTarget): Promise<TorrentProbe>
   const key = `${target.infoHash}:${target.fileIdx}`;
   const probes = (torrentGlobal.probes ??= new Map());
   const cached = probes.get(key);
-  if (cached && Date.now() - cached.checkedAt < PROBE_TTL_MS) return cached;
+  if (cached) {
+    const ttl = cached.reachable ? PROBE_TTL_MS : PROBE_NEGATIVE_TTL_MS;
+    if (Date.now() - cached.checkedAt < ttl) return cached;
+  }
 
   const entry = startEngine(target);
   const result: TorrentProbe = {
@@ -511,7 +520,7 @@ export async function probeTorrent(target: TorrentTarget): Promise<TorrentProbe>
     // Metadata never arrived or the engine failed; the release is unusable.
   }
 
-  if (!result.reachable && result.metadataReady) {
+  if (!result.reachable) {
     const engines = torrentGlobal.engines;
     if (engines?.get(target.infoHash) === entry) engines.delete(target.infoHash);
     try {

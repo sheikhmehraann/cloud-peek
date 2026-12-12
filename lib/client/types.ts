@@ -51,6 +51,8 @@ export interface PlaybackData {
     streamTitle?: string;
     /** Estimated seconds until the first frame from the live swarm probe. */
     startupSeconds?: number;
+    /** The player never fails over into a `dead` source on its own. */
+    availability?: "ready" | "slow" | "unproven" | "dead";
   }>;
   subtitles: Array<{
     id: string;

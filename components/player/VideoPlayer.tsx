@@ -96,8 +96,16 @@ export function VideoPlayer({
 
   const switchSource = useCallback(
     (reason: "stall" | "error"): boolean => {
-      const next = sourceIndexRef.current + 1;
-      if (next >= sources.length || autoSwitches.current >= 8) return false;
+      // Skip swarms the server measured as dead: retrying them costs another
+      // ten seconds of black frame per release and never produces a picture.
+      let next = -1;
+      for (let index = sourceIndexRef.current + 1; index < sources.length; index++) {
+        if (sources[index].availability !== "dead") {
+          next = index;
+          break;
+        }
+      }
+      if (next === -1 || autoSwitches.current >= 8) return false;
       autoSwitches.current += 1;
       const video = videoRef.current;
       resumeTime.current = video?.currentTime ?? resumeTime.current;
@@ -113,7 +121,7 @@ export function VideoPlayer({
       setSourceIndex(next);
       return true;
     },
-    [flashNotice, sources.length],
+    [flashNotice, sources],
   );
 
   const showControls = useCallback(() => {
@@ -158,6 +166,17 @@ export function VideoPlayer({
         if (disposed) return;
         const player = MediaPlayer().create();
         dash = player;
+        // The proxy prefetches ahead of the playhead, so asking dash.js to keep
+        // a deep buffer lets those requests land before the viewer needs them.
+        player.updateSettings({
+          streaming: {
+            buffer: {
+              bufferTimeDefault: 30,
+              bufferTimeAtTopQuality: 45,
+              bufferTimeAtTopQualityLongForm: 60,
+            },
+          },
+        });
         player.on(MediaPlayer.events.ERROR, () => {
           if (disposed) return;
           setWaiting(false);
@@ -257,12 +276,18 @@ export function VideoPlayer({
     if (!video) return;
 
     const predicted = activeSource.startupSeconds;
+    // DASH starts through MSE: manifest, init segment and the first media
+    // fragment. On a cold edge that is slower than a torrent handshake, and
+    // abandoning it early is how a working 480p stream used to get replaced by
+    // a dead swarm.
     const deadline =
-      predicted === undefined
-        ? 7_000
-        : predicted > 100
-          ? 4_000
-          : Math.min(20_000, Math.max(6_000, predicted * 1000 + 4_000));
+      activeSource.type === "dash"
+        ? 20_000
+        : predicted === undefined
+          ? 7_000
+          : predicted > 100
+            ? 4_000
+            : Math.min(20_000, Math.max(6_000, predicted * 1000 + 4_000));
 
     let cleared = false;
     const cleanup = () => {

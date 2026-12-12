@@ -1,5 +1,7 @@
-import { verifyMediaToken, signMediaToken } from "@/lib/media/tokens";
+﻿import { verifyMediaToken, signMediaToken } from "@/lib/media/tokens";
 import { applySegmentTemplate, isVidlinkCdn, rewriteMpd } from "@/lib/providers/vidlink-urls";
+import { fetchBody, prefetchBody, cachedBody, openSegment } from "@/lib/providers/vidlink-cache";
+import { parseByteRange } from "@/lib/torrent/range";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,30 +35,6 @@ function isAllowedUpstream(value: string): boolean {
   }
 }
 
-async function fetchUpstream(
-  url: string,
-  headers: Record<string, string>,
-  timeoutMs: number,
-  signal?: AbortSignal,
-): Promise<Response> {
-  const aborter = new AbortController();
-  const timer = setTimeout(() => aborter.abort(), timeoutMs);
-  const onAbort = () => aborter.abort();
-  signal?.addEventListener("abort", onAbort, { once: true });
-  try {
-    return await fetch(url, {
-      method: "GET",
-      headers: { ...PLAYER_HEADERS, ...headers },
-      signal: aborter.signal,
-      cache: "no-store",
-      redirect: "follow",
-    });
-  } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener("abort", onAbort);
-  }
-}
-
 function originHeaders(payload: Record<string, string> | undefined): Record<string, string> {
   return payload ? { ...payload } : {};
 }
@@ -68,25 +46,28 @@ export async function GET(request: Request): Promise<Response> {
   const verified = verifyMediaToken(token, "stream");
   if (!verified.ok) return jsonError(401, "This stream link is invalid or has expired");
   const upstream = verified.payload.u;
-  const headers = originHeaders(verified.payload.x);
+  // The token carries only the Edge-Cache cookie; the CDN also wants the
+  // player's UA and referer, so they are merged in for the actual fetch.
+  const origin = originHeaders(verified.payload.x);
+  const headers = { ...PLAYER_HEADERS, ...origin };
   if (!isAllowedUpstream(upstream)) return jsonError(403, "This host is not allowed");
 
   // Manifest request: rewrite every segment URL to a signed same-origin URL so
   // dash.js fetches all chunks through this route without needing CDN headers.
   if (/\.mpd(?:$|\?)/i.test(upstream)) {
-    let response: Response;
+    let manifest: string;
     try {
-      response = await fetchUpstream(upstream, headers, 15_000, request.signal);
+      // Cached briefly: the edge takes several seconds on a cold title and the
+      // same manifest is requested once per player attach.
+      const cached = await fetchBody(upstream, headers, 60_000);
+      if (!cached) return jsonError(502, "The stream provider did not respond");
+      manifest = cached.body.toString("utf8").slice(0, MANIFEST_MAX_BYTES);
     } catch {
       return jsonError(502, "The stream provider did not respond");
     }
-    if (!response.ok) {
-      return jsonError(502, `The stream provider returned ${response.status}`);
-    }
-    const manifest = (await response.text()).slice(0, MANIFEST_MAX_BYTES);
     const rewritten = rewriteMpd(manifest, upstream, (template) =>
       `/api/vidlink?token=${encodeURIComponent(
-        signMediaToken(template, "vidlink", "stream", 4 * 60 * 60, [], headers),
+        signMediaToken(template, "vidlink", "stream", 4 * 60 * 60, [], origin),
       )}`,
     );
     if (!rewritten) return jsonError(502, "This stream has an unsupported manifest");
@@ -101,7 +82,8 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   // Segment/init request: substitute the representation and sequence number,
-  // then stream the CDN bytes back with the original range semantics.
+  // then serve the cached bytes (or download once). Segments are immutable, so
+  // the cache is also what makes a seek or a rewatch instant.
   const url = new URL(request.url);
   const representation = url.searchParams.get("rep");
   const number = url.searchParams.get("n");
@@ -110,33 +92,56 @@ export async function GET(request: Request): Promise<Response> {
   if (!resolved) return jsonError(400, "This segment link is not valid");
   if (!isAllowedUpstream(resolved)) return jsonError(403, "This host is not allowed");
 
-  const range = request.headers.get("range");
-  if (range) headers.range = range;
-
-  let response: Response;
-  try {
-    response = await fetchUpstream(resolved, headers, 30_000, request.signal);
-  } catch {
-    return jsonError(504, "The stream segment timed out");
+  const entry = cachedBody(resolved);
+  if (entry) {
+    const range = parseByteRange(request.headers.get("range"), entry.body.length);
+    if (range === "invalid") {
+      return new Response(null, {
+        status: 416,
+        headers: { ...CORS_HEADERS, "content-range": `bytes */${entry.body.length}` },
+      });
+    }
+    const body = range ? entry.body.subarray(range.start, range.end + 1) : entry.body;
+    const responseHeaders: Record<string, string> = {
+      ...CORS_HEADERS,
+      "content-type": entry.contentType,
+      "content-length": String(body.length),
+      "accept-ranges": "bytes",
+      "cache-control": "private, max-age=3600",
+    };
+    if (range) {
+      responseHeaders["content-range"] =
+        `bytes ${range.start}-${range.end}/${entry.body.length}`;
+    }
+    return new Response(new Uint8Array(body), {
+      status: range ? 206 : 200,
+      headers: responseHeaders,
+    });
   }
-  if (!response.ok && response.status !== 206) {
-    await response.body?.cancel();
-    return jsonError(502, `The stream segment returned ${response.status}`);
+
+  // Read ahead before waiting on this chunk. The edge's per-request latency
+  // dominates a cold title; overlapping the next requests removes it from the
+  // critical path.
+  const sequence = Number(number);
+  if (Number.isInteger(sequence) && sequence > 0) {
+    for (let ahead = 1; ahead <= 3; ahead++) {
+      const next = applySegmentTemplate(upstream, representation, String(sequence + ahead));
+      if (next && isAllowedUpstream(next)) prefetchBody(next, headers);
+    }
   }
 
-  const responseHeaders: Record<string, string> = {
-    ...CORS_HEADERS,
-    "content-type": response.headers.get("content-type") ?? "application/octet-stream",
-    "accept-ranges": "bytes",
-    "cache-control": "private, max-age=3600",
-  };
-  for (const header of ["content-length", "content-range"]) {
-    const value = response.headers.get(header);
-    if (value) responseHeaders[header] = value;
-  }
+  // Cold segment: open a shared download and stream it straight through. The
+  // player and the prewarm ask for the same opening bytes, so they join one
+  // session instead of competing for the same narrow pipe.
+  const opened = await openSegment(resolved, headers);
+  if (!opened) return jsonError(504, "The stream segment timed out");
 
-  return new Response(response.body, {
-    status: response.status,
-    headers: responseHeaders,
+  return new Response(opened.stream, {
+    status: 200,
+    headers: {
+      ...CORS_HEADERS,
+      "content-type": opened.contentType,
+      "cache-control": "private, max-age=3600",
+    },
   });
 }

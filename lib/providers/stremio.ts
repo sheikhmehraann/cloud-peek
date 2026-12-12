@@ -24,6 +24,8 @@ import {
   upgradePoster,
 } from "@/lib/providers/stremio-parse";
 import type {
+  CataloguePage,
+  CatalogueQuery,
   Episode,
   MediaDetails,
   MediaSummary,
@@ -34,6 +36,7 @@ import type {
   ResolvedStreams,
   SearchOptions,
   SearchResultPage,
+  StreamSource,
   SubtitleSource,
 } from "@/lib/providers/types";
 
@@ -117,6 +120,19 @@ function supportsSearch(ref: CatalogRef): boolean {
     ...(ref.catalog.extra ?? []).map((entry) => entry.name),
   ]);
   return extra.has("search");
+}
+
+/**
+ * Vidlink captions carry display names ("English", "Español") while Stremio
+ * subtitles carry ISO codes, so both forms rank through the same table.
+ */
+function languageRank(lang: string | undefined): number {
+  const value = (lang ?? "").trim().toLowerCase();
+  if (!value) return 50;
+  if (/^(en|eng|english)$/.test(value)) return 0;
+  if (/^(hi|hin|hindi)$/.test(value)) return 1;
+  if (/^(ur|urd|urdu)$/.test(value)) return 2;
+  return 10;
 }
 
 async function loadHome(): Promise<ProviderHome> {
@@ -329,7 +345,7 @@ async function loadStreams(details: MediaDetails, episode?: Episode): Promise<Re
       ? `${decoded.imdb}:${episode.season}:${episode.number}`
       : decoded.imdb;
 
-  const [streamResults, subtitleResults, vidlink] = await Promise.all([
+  const [streamResults, subtitleResults] = await Promise.all([
     Promise.allSettled(
       streamAddons(addons)
         .filter((addon) => addonSupportsType(addon, details.type))
@@ -340,15 +356,6 @@ async function loadStreams(details: MediaDetails, episode?: Episode): Promise<Re
         .filter((addon) => addonSupportsType(addon, details.type))
         .map((addon) => fetchSubtitles(addon.url, details.type, streamId)),
     ),
-    // Vidlink's adaptive manifest starts fast but is HEVC and capped at the
-    // resolution its edge serves, so it rides behind probed torrents and acts
-    // as the fallback when a swarm is cold or a release will not buffer.
-    resolveVidlinkPlayback({
-      tmdbId: details.tmdbId,
-      type: details.type,
-      season: episode?.season,
-      episode: episode?.number,
-    }),
   ]);
 
   const rawStreams: AddonStream[] = [];
@@ -363,53 +370,12 @@ async function loadStreams(details: MediaDetails, episode?: Episode): Promise<Re
     episode?.durationSeconds ??
     (details.runtimeMinutes ? details.runtimeMinutes * 60 : null);
   const sources = [
-    ...(vidlink
-      ? [
-          {
-            id: stableId(["vidlink", details.itemId, episode ? `${episode.season}:${episode.number}` : "movie"]),
-            url: vidlink.url,
-            quality: vidlink.quality,
-            label: `Vidlink · ${vidlink.quality} · HTTP`,
-            type: vidlink.url.includes("/api/vidlink") ? ("dash" as const) : ("mp4" as const),
-            kind: "http" as const,
-            note: "Direct HTTP stream",
-          },
-        ]
-      : []),
     ...directSources(rawStreams),
     ...torrentSources(rawStreams, { runtimeSeconds }).slice(0, 40),
   ];
-  if (sources.length === 0) {
-    throw new ProviderError(
-      "No source addon returned a stream for this title. Install or enable a stream addon in Settings.",
-    );
-  }
 
   const subtitleCandidates: SubtitleSource[] = [];
   const seenSubtitles = new Set<string>();
-  // Vidlink captions carry display names ("English", "Español"), Stremio
-  // subtitles carry ISO codes, so both forms have to rank the same way.
-  const languageRank = (lang: string | undefined): number => {
-    const value = (lang ?? "").trim().toLowerCase();
-    if (!value) return 50;
-    if (/^(en|eng|english)$/.test(value)) return 0;
-    if (/^(hi|hin|hindi)$/.test(value)) return 1;
-    if (/^(ur|urd|urdu)$/.test(value)) return 2;
-    return 10;
-  };
-
-  for (const caption of vidlink?.captions ?? []) {
-    if (!caption.url || seenSubtitles.has(caption.url)) continue;
-    seenSubtitles.add(caption.url);
-    subtitleCandidates.push({
-      id: stableId(["vidlink-subtitle", caption.url]),
-      url: caption.url,
-      label: caption.label,
-      language: caption.language,
-      format: caption.format,
-      default: false,
-    });
-  }
 
   const subtitleEntries = subtitleResults
     .flatMap((result) => (result.status === "fulfilled" ? result.value : []))
@@ -446,7 +412,134 @@ async function getStreams(details: MediaDetails, episode?: Episode): Promise<Res
     details.itemId,
     episode ? `${episode.season}:${episode.number}` : "movie",
   ].join("|");
-  return cachedFetch(streamCache, key, () => loadStreams(details, episode), 4 * 60 * 1000);
+  // The addon list is cached because Torrentio takes seconds to answer. The
+  // direct HTTP stream is resolved on every call instead: its edge hands out a
+  // short-lived playlist, and a transient `null` used to be cached with it.
+  // Both run together so the watch page waits for the slower of the two, not
+  // for their sum.
+  const [base, vidlink] = await Promise.all([
+    loadAddonStreams(key, details, episode),
+    resolveVidlinkPlayback({
+      tmdbId: details.tmdbId,
+      type: details.type,
+      season: episode?.season,
+      episode: episode?.number,
+    }),
+  ]);
+  const combined = vidlink ? attachVidlink(base, details, episode, vidlink) : base;
+  if (combined.sources.length === 0) {
+    throw new ProviderError(
+      "No source addon returned a stream for this title. Install or enable a stream addon in Settings.",
+    );
+  }
+  return combined;
+}
+
+/**
+ * Cache only a non-empty addon sweep. Torrentio occasionally answers with an
+ * empty page, and pinning that for four minutes used to hide a working direct
+ * stream behind "no sources" until the cache expired.
+ */
+async function loadAddonStreams(
+  key: string,
+  details: MediaDetails,
+  episode?: Episode,
+): Promise<ResolvedStreams> {
+  const cached = streamCache.get(key);
+  if (cached) return cached;
+  const fresh = await loadStreams(details, episode);
+  if (fresh.sources.length > 0) streamCache.set(key, fresh);
+  return fresh;
+}
+
+function attachVidlink(
+  base: ResolvedStreams,
+  details: MediaDetails,
+  episode: Episode | undefined,
+  vidlink: NonNullable<Awaited<ReturnType<typeof resolveVidlinkPlayback>>>,
+): ResolvedStreams {
+  const httpSource: StreamSource = {
+    id: stableId([
+      "vidlink",
+      details.itemId,
+      episode ? `${episode.season}:${episode.number}` : "movie",
+    ]),
+    url: vidlink.url,
+    quality: vidlink.quality,
+    label: `Vidlink · ${vidlink.quality} · HTTP`,
+    type: vidlink.url.includes("/api/vidlink") ? "dash" : "mp4",
+    kind: "http",
+    note: "Direct HTTP stream",
+  };
+
+  const seen = new Set(base.subtitles.map((subtitle) => subtitle.url));
+  const subtitles = [
+    ...base.subtitles,
+    ...vidlink.captions
+      .filter((caption) => caption.url && !seen.has(caption.url))
+      .map((caption): SubtitleSource => ({
+        id: stableId(["vidlink-subtitle", caption.url]),
+        url: caption.url,
+        label: caption.label,
+        language: caption.language,
+        format: caption.format,
+        default: false,
+      })),
+  ]
+    .sort(
+      (a, b) =>
+        languageRank(a.language) - languageRank(b.language) ||
+        a.label.localeCompare(b.label),
+    )
+    .slice(0, 24);
+
+  return { sources: [httpSource, ...base.sources], subtitles };
+}
+
+const BROWSE_PAGE_SIZE = 50;
+
+/**
+ * Deep catalogue paging over the installed catalogue addons. The home page
+ * shows a fixed set of shelves; this walks the same catalogues with `skip` so
+ * the whole IMDb catalogue is reachable instead of the first fifty rows.
+ */
+async function browse(query: CatalogueQuery): Promise<CataloguePage> {
+  await ensureDefaultAddons();
+  const addons = await getEnabledAddons();
+  const refs = catalogRefs(addons);
+  if (refs.length === 0) {
+    throw new ProviderError("No catalogue addons are enabled. Install Cinemeta in Settings.");
+  }
+
+  const catalogId = query.sort === "top" ? "imdbRating" : query.sort === "new" ? "year" : "top";
+  const cinemetaUrl = refs.find((ref) => ref.addon.manifest.id.includes("cinemeta"))?.addon.url;
+  const ref =
+    refs.find(
+      (entry) =>
+        entry.addon.url === cinemetaUrl &&
+        entry.catalog.type === query.type &&
+        entry.catalog.id === catalogId,
+    ) ??
+    refs.find(
+      (entry) => entry.catalog.type === query.type && entry.catalog.id === catalogId,
+    ) ??
+    refs.find((entry) => entry.catalog.type === query.type);
+  if (!ref) throw new ProviderError("No catalogue covers this media type");
+
+  const skip = Math.max(0, query.page - 1) * BROWSE_PAGE_SIZE;
+  const page = await fetchCatalog(ref.addon.url, query.type, ref.catalog.id, {
+    ...(query.genre ? { genre: query.genre } : {}),
+    ...(skip > 0 ? { skip } : {}),
+  });
+  const items = page.metas.map((meta) => summaryFromMeta(meta, query.type));
+
+  return {
+    items,
+    // Cinemeta returns a full page until the catalogue runs out. A short page
+    // is the only reliable end-of-list signal it gives.
+    hasNext: items.length >= BROWSE_PAGE_SIZE - 5,
+    genres: [...new Set(ref.catalog.genres ?? [])].sort((a, b) => a.localeCompare(b)),
+  };
 }
 
 export const stremioProvider: Provider = {
@@ -473,4 +566,5 @@ export const stremioProvider: Provider = {
   search,
   getDetails,
   getStreams,
+  browse,
 };

@@ -16,7 +16,9 @@ import {
 } from "@/lib/providers/public";
 import { continueWatching, getProgress } from "@/lib/db/queries";
 import { rankSearchResults } from "@/lib/providers/search-rank";
+import { rankByHealth, type StreamAvailability } from "@/lib/providers/stream-rank";
 import type {
+  CatalogueQuery,
   Provider,
   ProviderFailure,
   ProviderHome,
@@ -244,6 +246,11 @@ export interface SignedStream {
   streamTitle?: string;
   /** Estimated seconds until the first frame, from the live swarm probe. */
   startupSeconds?: number;
+  /**
+   * `dead` sources are kept so the viewer can retry them by hand, but the
+   * player never fails over into one automatically.
+   */
+  availability?: "ready" | "slow" | "unproven" | "dead";
 }
 
 export interface SignedSubtitle {
@@ -275,6 +282,14 @@ function assertAllowedUrl(url: string, provider: Provider, kind: "stream" | "sub
 }
 
 const TORRENT_PROBES = 6;
+/**
+ * A probe that has not answered within this budget is treated as unmeasured.
+ * The watch page must not wait on a cold swarm: late results land in the
+ * engine's probe cache and win the next request instead. In a throttled
+ * network no swarm ever answers, so this is the common path and it has to be
+ * short enough not to be felt.
+ */
+const PROBE_BUDGET_MS = 2_500;
 
 /**
  * Torrentio orders by seed count, so the first entries are often huge remuxes
@@ -299,55 +314,59 @@ function probeCandidates(sources: StreamSource[]): Array<{ source: StreamSource;
   return picked;
 }
 
+function probeWithBudget(source: StreamSource): Promise<TorrentProbe | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), PROBE_BUDGET_MS);
+    timer.unref?.();
+    probeTorrent(decodeTorrentTarget(source.url))
+      .then((probe) => {
+        clearTimeout(timer);
+        resolve(probe);
+      })
+      .catch(() => {
+        clearTimeout(timer);
+        resolve(null);
+      });
+  });
+}
+
 async function rankStreamsByHealth(sources: StreamSource[]): Promise<{
   sources: StreamSource[];
   health: Map<string, TorrentProbe>;
+  availability: Map<string, StreamAvailability>;
 }> {
   const candidates = probeCandidates(sources);
-  if (candidates.length === 0) return { sources, health: new Map() };
+  if (candidates.length === 0) {
+    return {
+      sources,
+      health: new Map(),
+      availability: new Map(sources.map((source) => [source.id, "unproven" as const])),
+    };
+  }
 
   const health = new Map<number, TorrentProbe>();
   const results = await Promise.allSettled(
     candidates.map(async ({ source, index }) => {
-      const probe = await probeTorrent(decodeTorrentTarget(source.url));
+      const probe = await probeWithBudget(source);
       return { index, probe };
     }),
   );
   for (const result of results) {
-    if (result.status === "fulfilled") health.set(result.value.index, result.value.probe);
+    if (result.status === "fulfilled" && result.value.probe) {
+      health.set(result.value.index, result.value.probe);
+    }
   }
 
-  const rank = (index: number): number => {
-    if (sources[index].kind !== "torrent") return 0;
-    const probe = health.get(index);
-    if (!probe) return 1;
-    if (probe.reachable) return 0;
-    return probe.metadataReady ? 2 : 1;
-  };
-
-  const ordered = sources
-    .map((source, index) => ({ source, index, probe: health.get(index) }))
-    .sort((a, b) => {
-      const rankA = rank(a.index);
-      const rankB = rank(b.index);
-      if (rankA !== rankB) return rankA - rankB;
-      if (rankA === 0) {
-        const startupA = a.probe?.startupSeconds ?? Infinity;
-        const startupB = b.probe?.startupSeconds ?? Infinity;
-        if (startupA !== startupB) return startupA - startupB;
-        const peersA = a.probe?.peers ?? 0;
-        const peersB = b.probe?.peers ?? 0;
-        if (peersA !== peersB) return peersB - peersA;
-      }
-      return a.index - b.index;
-    })
-    .map(({ source }) => source);
-
+  const ranked = rankByHealth(sources, (index) => health.get(index));
   const healthById = new Map<string, TorrentProbe>();
   for (const [index, probe] of health) {
     healthById.set(sources[index].id, probe);
   }
-  return { sources: ordered, health: healthById };
+  const availabilityById = new Map<string, StreamAvailability>();
+  for (const [index, value] of ranked.availability) {
+    availabilityById.set(sources[index].id, value);
+  }
+  return { sources: ranked.sources, health: healthById, availability: availabilityById };
 }
 
 export async function getPlayback(
@@ -406,13 +425,17 @@ export async function getPlayback(
 
   const warmTargets: Array<ReturnType<typeof decodeTorrentTarget>> = [];
   const warmHashes = new Set<string>();
-  const ordered = await rankStreamsByHealth(streams.sources);
-  const sources: SignedStream[] = ordered.sources
+  const ordering = await rankStreamsByHealth(streams.sources);
+  const sources: SignedStream[] = ordering.sources
+    // The player only needs enough releases to fail over through; keeping the
+    // dead tail of a 300-result Torrentio page makes the menu useless.
+    .slice(0, 32)
     .map((source): SignedStream | null => {
       const kind = source.kind === "torrent" ? "torrent" : "http";
+      const availability = ordering.availability.get(source.id) ?? "unproven";
       if (kind === "torrent") {
         if (!source.url || source.url.length > 3800) return null;
-        if (warmTargets.length < 1) {
+        if (warmTargets.length < 1 && availability === "ready") {
           try {
             const target = decodeTorrentTarget(source.url);
             if (!warmHashes.has(target.infoHash)) {
@@ -424,7 +447,7 @@ export async function getPlayback(
           }
         }
         const token = signMediaToken(source.url, "torrent", "stream", 4 * 60 * 60);
-        const probe = ordered.health.get(source.id);
+        const probe = ordering.health.get(source.id);
         return {
           id: source.id,
           url: `/api/torrent?token=${encodeURIComponent(token)}`,
@@ -435,6 +458,7 @@ export async function getPlayback(
           note: source.note,
           languages: source.languages,
           streamTitle: source.streamTitle,
+          availability,
           ...(probe?.startupSeconds !== null && probe?.startupSeconds !== undefined
             ? { startupSeconds: Math.round(probe.startupSeconds) }
             : {}),
@@ -454,6 +478,7 @@ export async function getPlayback(
           note: source.note,
           languages: source.languages,
           streamTitle: source.streamTitle,
+          availability,
         } satisfies SignedStream;
       }
       if (!assertAllowedUrl(source.url, provider, "stream")) return null;
@@ -467,6 +492,7 @@ export async function getPlayback(
         note: source.note,
         languages: source.languages,
         streamTitle: source.streamTitle,
+        availability,
       } satisfies SignedStream;
     })
     .filter((source): source is SignedStream => source !== null);
@@ -527,6 +553,29 @@ export async function getPlayback(
 export async function getFeaturedForSsr(): Promise<PublicDetails | null> {
   // The client home page loads /api/home; SSR pages do not need this preloaded.
   return null;
+}
+
+export interface BrowseResponse {
+  items: PublicSummary[];
+  hasNext: boolean;
+  genres: string[];
+}
+
+export async function browseCatalogue(query: CatalogueQuery): Promise<BrowseResponse> {
+  const registry = await getProviderRegistry();
+  const provider =
+    registry.activeProviders.find(
+      (entry) => entry.manifest.id === "stremio" && typeof entry.browse === "function",
+    ) ?? registry.activeProviders.find((entry) => typeof entry.browse === "function");
+  if (!provider?.browse) {
+    throw new AppError("No installed provider exposes a browsable catalogue", 404, "no_catalogue");
+  }
+  const page = await withTimeout(provider.browse(query), 20_000, "Catalogue browse");
+  return {
+    items: page.items.map((item) => toPublicSummary(provider, item)),
+    hasNext: page.hasNext,
+    genres: page.genres,
+  };
 }
 
 export function publicKey(providerId: string, itemId: string): string {

@@ -13,6 +13,7 @@ Browser
   ▼
 Next.js server
   ├── /api/home, /search, /media, /streams     provider aggregation
+  ├── /api/catalogue, /browse                  paginated worldwide catalogue
   ├── /api/stream, /subtitle                   signed media proxy
   ├── /api/torrent, /vidlink                   torrent and DASH streaming
   ├── /api/library/*                           profile history/favourites
@@ -54,12 +55,24 @@ the first page. A provider failure is returned in `providerErrors` while other r
 
 1. `GET /api/streams?key=...&season=&episode=` decodes the media key and finds the provider.
 2. Details are loaded and, for series, the requested episode is selected.
-3. `getStreams()` returns direct media and subtitle URLs.
-4. Every URL is checked against the provider's `allowedMediaHosts`.
-5. Accepted URLs are signed into short-lived tokens and returned as `/api/stream?token=...` and
-   `/api/subtitle?token=...`.
-6. The browser player requests the proxy, which validates the token, re-checks the target against
+3. `getStreams()` returns direct media and subtitle URLs. The Stremio provider runs the addon
+   sweep and the Vidlink resolver together, then merges Vidlink's signed DASH stream in front of
+   the torrent list so the fastest source is first without hiding the others.
+4. Sources are ranked by measured health (`lib/providers/stream-rank.ts`): proven HTTP sources
+   first, then torrents measured at ≥ 1.5 MB/s, then unproven ones, then swarms flagged dead.
+   Dead sources stay in the response for manual retry but the player never fails over into them.
+5. Every URL is checked against the provider's `allowedMediaHosts`.
+6. Accepted URLs are signed into short-lived tokens and returned as `/api/stream?token=...`,
+   `/api/subtitle?token=...` and `/api/vidlink?token=...`.
+7. The browser player requests the proxy, which validates the token, re-checks the target against
    SSRF rules, forwards the request and streams the response back.
+
+### Browse
+
+`GET /api/catalogue?type=&sort=&genre=&page=` pages through Cinemeta's catalogue with
+`skip = (page - 1) * 50`, validates the query with zod and returns `items`, `hasNext` and the genre
+list. `app/browse/page.tsx` renders `BrowseClient` with type, sort and genre controls; the home page,
+top nav and mobile dock all link to it.
 
 Saved progress for the exact profile/media/season/episode is included in the playback response.
 
@@ -82,6 +95,12 @@ Saved progress for the exact profile/media/season/episode is included in the pla
 - DASH manifest rewriting in `/api/vidlink`: `SegmentTemplate` init and media templates are signed
   into same-origin URLs, `$RepresentationID$`/`$Number` are substituted per segment request and the
   CDN cookie travels inside the signed token, never in the query string.
+- Vidlink segment cache (`lib/providers/vidlink-cache.ts`): manifest, init and media segments are
+  held in memory (96 MB LRU, 10 min TTL). One upstream download per segment is shared by the
+  prewarm and the player, cold segments stream through to the browser instead of waiting for the
+  whole body, cache hits are served locally with Range slicing, and the resolver prewarms the
+  manifest, both init segments and the opening three segments while the watch page is still
+  rendering.
 - Subtitle decoding (UTF-8, UTF-16LE/BE with BOM) and SRT→WebVTT conversion.
 
 ## Providers
@@ -149,6 +168,7 @@ first DB access, and the official repository row is seeded with `ON CONFLICT DO 
 
 - `app/page.tsx` → `HomeClient` (featured hero, shelves, continue watching)
 - `app/search/page.tsx` → `SearchClient` (filters, pagination, suggestions)
+- `app/browse/page.tsx` → `BrowseClient` (worldwide catalogue, type/sort/genre, 50 per page)
 - `app/watch/[key]/page.tsx` → `WatchClient` + `VideoPlayer`
 - `app/library/page.tsx` → `LibraryClient` (continue, history, favourites)
 - `app/providers/page.tsx` → `ProvidersClient` (tabs for providers/extensions/repositories)

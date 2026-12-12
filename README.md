@@ -21,21 +21,24 @@ live GCP project — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the guarde
   sources in every language; OpenSubtitles v3 supplies subtitles. All three are installed and
   enabled on first run, and any other addon manifest URL can be added from Settings. The home page
   mixes six catalogue-wide shelves (popular, new and top rated, movies and series) with thirteen
-  genre shelves, 24 titles each, instead of a single small page.
+  genre shelves, 24 titles each, and **Browse** pages through the whole catalogue 50 titles at a
+  time with type, sort and genre filters.
 - **Real playback** — MP4 torrents stream straight to the browser with Range seeking. MKV and AVI
   releases are remuxed to fragmented MP4 on the fly: video is copied untouched and audio is
   converted to AAC, so Chromium and Safari can play them. The torrent engine caches pieces in the
   OS cache directory (`%LOCALAPPDATA%\CloudPeek\torrents` on Windows) and also plays HLS, DASH and
-  direct addon streams. When a title has a TMDB match, Vidlink supplies a direct DASH stream as a
-  fallback for cold swarms; its manifest and segments are proxied with the CDN cookie the browser
-  cannot send.
-- **Buffering protection** — releases are scored for real streamability, not just resolution:
-  live AVC releases rank above HEVC/HDR files even when the HEVC copy is an MP4, dead swarms are
-  pushed to the bottom, and size is weighed against the bitrate the target quality needs. The
-  watch page pre-warms the top-ranked source, Range responses are capped at 8 MB, the next 8 MB is
-  fetched only after the current chunk completes, and the player fails over to the next ranked
-  release after 15–25 seconds without progress, resumes at the same position and watches for
-  streams that stop advancing without firing `waiting`.
+  direct addon streams. When a title has a TMDB match, Vidlink supplies a direct 480p HEVC DASH
+  stream and is ranked first: its manifest and segments are proxied with the CDN cookie the
+  browser cannot send, held in an in-memory segment cache and prefetched ahead of the playhead.
+- **Buffering protection** — sources are ranked by measured health, not by resolution or seed
+  count. Anything already proven to deliver bytes starts ahead of unmeasured torrents, a torrent
+  outranks an HTTP source only after it measures 1.5 MB/s, and swarms that never produce a first
+  chunk are flagged dead, kept for manual retry and skipped by the automatic failover. The watch
+  page pre-warms the top source, torrent Range responses are capped at 8 MB and the next 8 MB is
+  fetched only after the current chunk completes, the torrent proxy answers 504 within 9–12
+  seconds instead of hanging on an empty swarm, and the player fails over after 15–25 seconds
+  without progress, resumes at the same position and watches for streams that stop advancing
+  without firing `waiting`.
 - **Liquid Glass interface** — Apple-style frosted surfaces with real backdrop blur, a specular
   rim, a floating capsule navigation and an iOS-style bottom dock on phones, a full-bleed hero,
   rating pills and a frosted player control deck.

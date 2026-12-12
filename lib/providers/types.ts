@@ -110,6 +110,20 @@ export interface SearchResultPage {
   hasNext: boolean;
 }
 
+export type CatalogueSort = "popular" | "top" | "new";
+
+export interface CatalogueQuery {
+  type: MediaType;
+  sort: CatalogueSort;
+  genre?: string | null;
+  page: number;
+}
+
+export interface CataloguePage extends SearchResultPage {
+  /** Genres this catalogue advertises, for the filter row. */
+  genres: string[];
+}
+
 export interface Provider {
   manifest: ProviderManifest;
   /** Domains this provider is allowed to read media/subtitles from. Subdomains match. */
@@ -118,6 +132,8 @@ export interface Provider {
   search(query: string, page: number, options?: SearchOptions): Promise<SearchResultPage>;
   getDetails(itemId: string): Promise<MediaDetails>;
   getStreams(details: MediaDetails, episode?: Episode): Promise<ResolvedStreams>;
+  /** Deep, paginated catalogue browsing. Optional: not every provider has one. */
+  browse?(query: CatalogueQuery): Promise<CataloguePage>;
 }
 
 // ---------- Public DTOs returned by the API ----------

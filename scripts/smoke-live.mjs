@@ -116,6 +116,39 @@ async function main() {
     `${worldwideShelves.length} shelves`,
   );
 
+  // ---- paginated worldwide browse -----------------------------------------
+  const catalogue = await json("/api/catalogue?type=movie&sort=top&page=1", {}, 120_000);
+  record(
+    "browse catalogue",
+    catalogue.items.length > 0 && catalogue.genres.length > 5,
+    `${catalogue.items.length} movies, ${catalogue.genres.length} genres`,
+  );
+  const catalogueNext = await json("/api/catalogue?type=movie&sort=top&page=2", {}, 120_000);
+  const catalogueKeys = new Set(catalogue.items.map((item) => item.key));
+  record(
+    "browse catalogue paging",
+    catalogueNext.items.length > 0 &&
+      catalogueNext.items.every((item) => !catalogueKeys.has(item.key)),
+    `${catalogueNext.items.length} on page 2, no overlap`,
+  );
+  const genre = catalogue.genres[0];
+  const catalogueGenre = await json(
+    `/api/catalogue?type=movie&sort=top&page=1&genre=${encodeURIComponent(genre)}`,
+    {},
+    120_000,
+  );
+  record(
+    "browse catalogue genre filter",
+    catalogueGenre.items.length > 0,
+    `${genre} → ${catalogueGenre.items.length} titles`,
+  );
+  const seriesCatalogue = await json("/api/catalogue?type=series&sort=popular&page=1", {}, 120_000);
+  record(
+    "browse catalogue series",
+    seriesCatalogue.items.length > 0 && seriesCatalogue.items.every((item) => item.type === "series"),
+    `${seriesCatalogue.items.length} series`,
+  );
+
   const worldwideSearch = await json("/api/search?q=Interstellar&type=movie&page=1", {}, 120_000);
   const worldwideItem = worldwideSearch.items.find(
     (item) => item.provider.id === "stremio" && /interstellar/i.test(item.title),

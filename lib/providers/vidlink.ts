@@ -2,6 +2,7 @@ import "server-only";
 import { TtlCache, cachedFetch } from "@/lib/cache";
 import { signMediaToken } from "@/lib/media/tokens";
 import { fetchJson } from "@/lib/http";
+import { prewarmVidlink } from "@/lib/providers/vidlink-cache";
 
 const ENC_ENDPOINT = "https://enc-dec.app/api/enc-vidlink";
 const API_BASE = "https://vidlink.pro";
@@ -15,6 +16,13 @@ const PLAYER_HEADERS = {
 /** Vidlink's free edge keeps a title for a few minutes per id. */
 const playbackCache = new TtlCache<string, VidlinkPlayback>(10 * 60 * 1000, 400);
 const encodedIdCache = new TtlCache<string, string>(30 * 60 * 1000, 800);
+/**
+ * Coalesce concurrent lookups per title. A failed lookup must not be cached
+ * with the successful ones: the edge returns `null` while it re-encodes a
+ * recently requested title, and caching that for ten minutes used to hide the
+ * only fast source for the rest of a viewing session.
+ */
+const inflight = new Map<string, Promise<VidlinkPlayback | null>>();
 
 export interface VidlinkPlayback {
   /** Signed same-origin MPD URL, ready to hand to the player. */
@@ -110,6 +118,11 @@ async function fetchPlayback(
     }))
     .filter((caption) => /^https?:\/\//i.test(caption.url));
 
+  // The edge is slow on a cold title. Warm the manifest and the opening chunks
+  // while the viewer is still reading the page, so pressing play starts on a
+  // warm cache instead of a fifteen-second first segment.
+  prewarmVidlink(playlist, { ...PLAYER_HEADERS, cookie });
+
   return {
     // The CDN signs both the manifest and every segment with the Edge-Cache
     // cookie, so the proxy has to replay it; it travels inside the signed token
@@ -135,11 +148,19 @@ export async function resolveVidlinkPlayback(params: {
   const tmdb = params.tmdbId === null || params.tmdbId === undefined ? "" : String(params.tmdbId);
   if (!/^\d{1,9}$/.test(tmdb)) return null;
   const key = [tmdb, params.type, params.season ?? 0, params.episode ?? 0].join(":");
-  try {
-    return await cachedFetch(playbackCache, key, () =>
-      fetchPlayback(tmdb, params.type, params.season, params.episode),
-    );
-  } catch {
-    return null;
-  }
+
+  const cached = playbackCache.get(key);
+  if (cached) return cached;
+  const running = inflight.get(key);
+  if (running) return running;
+
+  const task = fetchPlayback(tmdb, params.type, params.season, params.episode)
+    .then((playback) => {
+      if (playback) playbackCache.set(key, playback);
+      return playback;
+    })
+    .catch(() => null)
+    .finally(() => inflight.delete(key));
+  inflight.set(key, task);
+  return task;
 }
