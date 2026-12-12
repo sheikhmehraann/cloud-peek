@@ -15,8 +15,17 @@ test.describe("smoke", () => {
     await page.goto("/");
     await expect(page.getByRole("link", { name: "Cloud Peek home" })).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Public domain films", exact: true }),
+      page.getByRole("heading", { name: "Popular movies", exact: true }),
     ).toBeVisible({ timeout: 90_000 });
+
+    // The first screen mounts a bounded set of rails; the rest of the
+    // catalogue is one click away instead of a thousand posters in the DOM.
+    const showAll = page.getByRole("button", { name: /Show all \d+ shelves/ });
+    if (await showAll.isVisible()) await showAll.click();
+
+    await expect(
+      page.getByRole("heading", { name: "Public domain films", exact: true }),
+    ).toBeVisible({ timeout: 30_000 });
     await expect(
       page.getByRole("heading", { name: "Classic television", exact: true }),
     ).toBeVisible();
@@ -64,10 +73,10 @@ test.describe("smoke", () => {
     await expect(page.getByRole("heading", { name: "Find your next watch" })).toBeVisible();
 
     await page.goto("/library");
-    await expect(page.getByRole("heading", { name: "Library", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "The library", level: 1 })).toBeVisible();
 
     await page.goto("/settings");
-    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "The settings", level: 1 })).toBeVisible();
     await expect(page.getByText("Database", { exact: true })).toBeVisible();
   });
 });

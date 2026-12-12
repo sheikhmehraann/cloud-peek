@@ -37,7 +37,7 @@ test.describe("library and profile", () => {
     expect(favoriteResponse.ok()).toBeTruthy();
 
     await page.goto("/library");
-    await expect(page.getByRole("heading", { name: "Library", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "The library", level: 1 })).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "Continue watching", exact: true }),
     ).toBeVisible();
