@@ -11,23 +11,23 @@ export function Logo({
   return (
     <Link
       href="/"
-      className={cn("group flex items-center gap-2.5 rounded-xl", className)}
+      className={cn("group flex shrink-0 items-center gap-2.5 rounded-xl", className)}
       aria-label="Cloud Peek home"
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/icons/cloud-peek.svg"
         alt=""
-        className="size-9 transition-transform duration-300 group-hover:scale-105"
+        className="size-8 transition-transform duration-300 group-hover:scale-105 sm:size-9"
         width={36}
         height={36}
       />
       {!compact && (
         <span className="flex flex-col leading-none">
-          <span className="font-display text-[1.05rem] font-semibold tracking-[-0.01em] text-white">
-            Cloud<span className="text-accent">Peek</span>
+          <span className="display text-[1.35rem] leading-none text-[#f6f0e3]">
+            Cloud <span className="italic text-accent">Peek</span>
           </span>
-          <span className="mt-1 text-[0.6rem] font-medium uppercase tracking-[0.24em] text-mist/60">
+          <span className="mono mt-1 text-[0.52rem] uppercase tracking-[0.28em] text-mist/55">
             browser cinema
           </span>
         </span>

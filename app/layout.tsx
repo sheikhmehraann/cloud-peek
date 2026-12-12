@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter";
-import "@fontsource-variable/space-grotesk";
+import "@fontsource/instrument-serif/400.css";
+import "@fontsource/instrument-serif/400-italic.css";
+import "@fontsource-variable/jetbrains-mono";
 import "./globals.css";
 import { TopNav } from "@/components/layout/TopNav";
 import { MobileDock } from "@/components/layout/MobileDock";
@@ -30,7 +32,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#070a0f",
+  themeColor: "#080706",
   colorScheme: "dark",
   width: "device-width",
   initialScale: 1,

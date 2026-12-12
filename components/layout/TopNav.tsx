@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Compass, Home, Layers, LibraryBig, Search, Settings2 } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { cn } from "@/lib/cn";
@@ -19,6 +19,7 @@ export function TopNav() {
   const pathname = usePathname() ?? "/";
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -27,12 +28,26 @@ export function TopNav() {
     router.push(`/search?q=${encodeURIComponent(value)}`);
   }
 
-  return (
-    <header className="sticky top-0 z-50 px-3 pb-1 pt-3 sm:px-5 sm:pt-4 lg:px-8">
-      <div className="glass glass-sheen mx-auto flex h-[60px] w-full max-w-[1480px] items-center gap-3 rounded-full px-2.5 sm:h-[64px] sm:gap-4 sm:px-4">
-        <Logo className="pl-1" />
+  // "/" jumps to search from anywhere, except while typing in a field.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (target?.isContentEditable) return;
+      event.preventDefault();
+      inputRef.current?.focus();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
-        <nav className="ml-2 hidden items-center gap-1 lg:flex" aria-label="Primary">
+  return (
+    <header className="sticky top-0 z-50 px-3 pb-2 pt-3 sm:px-5 sm:pt-4 lg:px-8">
+      <div className="glass glass-sheen mx-auto flex h-16 w-full max-w-[1560px] items-center gap-2 rounded-2xl px-3 sm:gap-4 sm:px-4">
+        <Logo />
+
+        <nav className="ml-3 hidden items-center gap-0.5 lg:flex" aria-label="Primary">
           {NAV.map((item) => {
             const active =
               item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
@@ -40,14 +55,19 @@ export function TopNav() {
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
                 className={cn(
-                  "rounded-full px-4 py-2 text-[0.82rem] font-medium transition",
-                  active
-                    ? "bg-white text-[#0a0b0f] shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_8px_24px_-12px_rgba(255,255,255,0.5)]"
-                    : "text-white/60 hover:bg-white/[0.06] hover:text-white",
+                  "relative rounded-lg px-3.5 py-2 text-[0.82rem] font-medium transition-colors",
+                  active ? "text-[#fff8ec]" : "text-mist/80 hover:text-[#fff8ec]",
                 )}
               >
                 {item.label}
+                <span
+                  className={cn(
+                    "absolute inset-x-3.5 -bottom-0.5 h-px bg-accent transition-opacity",
+                    active ? "opacity-100" : "opacity-0",
+                  )}
+                />
               </Link>
             );
           })}
@@ -55,40 +75,52 @@ export function TopNav() {
 
         <form
           onSubmit={submitSearch}
-          className="group relative ml-auto hidden w-full max-w-[330px] md:block"
+          className="group relative ml-auto hidden w-full max-w-[340px] md:block"
           role="search"
         >
           <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-white/45 transition group-focus-within:text-white"
+            className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-mist/60 transition group-focus-within:text-accent"
             aria-hidden="true"
           />
           <input
+            ref={inputRef}
             type="search"
             name="q"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search films, series, anything…"
+            placeholder="Search the catalogue"
             aria-label="Search"
-            className="h-10 w-full rounded-full border border-white/[0.09] bg-white/[0.045] pl-10 pr-16 text-sm text-white placeholder:text-white/35 transition focus:border-white/25 focus:bg-white/[0.075] focus:outline-none"
+            className="h-10 w-full rounded-full border border-white/[0.08] bg-black/25 pl-10 pr-12 text-sm text-[#f4efe5] placeholder:text-mist/55 transition focus:border-accent/40 focus:bg-black/35 focus:outline-none"
           />
-          <kbd className="pointer-events-none absolute right-3.5 top-1/2 hidden -translate-y-1/2 rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[0.6rem] font-medium text-white/45 lg:block">
-            Enter
+          <kbd className="mono pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-white/10 px-1.5 py-0.5 text-[0.58rem] text-mist/50 lg:block">
+            /
           </kbd>
         </form>
 
         <Link
           href="/search"
-          className="ml-auto grid size-10 place-items-center rounded-full border border-white/[0.09] bg-white/[0.04] text-white/70 transition hover:border-white/20 hover:text-white md:hidden"
+          className="ml-auto grid size-10 place-items-center rounded-full border border-white/[0.08] bg-white/[0.03] text-mist transition hover:border-white/20 hover:text-white md:hidden"
           aria-label="Search"
         >
           <Search className="size-4" />
         </Link>
 
         <Link
+          href="/library"
+          className={cn(
+            "hidden size-10 place-items-center rounded-full border border-white/[0.08] bg-white/[0.03] text-mist transition hover:border-white/20 hover:text-white md:grid",
+            pathname.startsWith("/library") && "border-accent/40 bg-accent/10 text-accent-soft",
+          )}
+          aria-label="Library"
+        >
+          <LibraryBig className="size-4" />
+        </Link>
+
+        <Link
           href="/settings"
           className={cn(
-            "hidden size-10 place-items-center rounded-full border border-white/[0.09] bg-white/[0.04] text-white/70 transition hover:border-white/20 hover:text-white sm:grid",
-            pathname.startsWith("/settings") && "border-white/25 bg-white/10 text-white",
+            "hidden size-10 place-items-center rounded-full border border-white/[0.08] bg-white/[0.03] text-mist transition hover:border-white/20 hover:text-white sm:grid",
+            pathname.startsWith("/settings") && "border-accent/40 bg-accent/10 text-accent-soft",
           )}
           aria-label="Settings"
         >

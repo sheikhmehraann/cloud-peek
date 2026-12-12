@@ -45,6 +45,13 @@ Home, search and detail responses are cached in-process with TTLs (10 min home, 
 5 min details). Caches are invalidated by changing the registry signature (provider enablement or
 plugin install/uninstall) rather than globally.
 
+The aggregated home shell is also written to `/tmp/cloud-peek-home.json`
+(`lib/providers/home-snapshot.ts`) because fanning out to every addon takes 5–20 s on a cold
+process. A restarted server serves the persisted shell in a few hundred milliseconds and refreshes
+it in the background; `HOME_SNAPSHOT_PATH` overrides the location, failed writes are ignored, a
+signature mismatch discards the file, and a failed refresh keeps the previous shell with a 60 s
+retry backoff. Continue-watching is always read live per profile and never persisted.
+
 ### Search
 
 `GET /api/search?q=&page=&type=` fans out to every active provider in parallel. Results are
@@ -175,8 +182,25 @@ first DB access, and the official repository row is seeded with `ON CONFLICT DO 
 - `app/settings/page.tsx` → `SettingsClient` (health, storage, profile reset)
 
 Client data access goes through `lib/client/api.ts` (timeouts, typed errors, admin token header)
-and types re-exported from `lib/client/types.ts`. The theme uses Tailwind CSS 4 with a dark cinema
-palette, variable fonts bundled through Fontsource, and no external image CDN dependency.
+and types re-exported from `lib/client/types.ts`. The theme uses Tailwind CSS 4 and no external
+image CDN dependency.
+
+### Design system
+
+The interface is built on tokens declared in `app/globals.css`, not ad-hoc colours:
+
+- Palette: warm near-black canvas `#080706`, panel `#0e0c09`, ivory text `#f4efe5`, mist body,
+  marquee amber accent `#e9b44c`, soft accent `#f0cd85`.
+- Type: Instrument Serif for display headings (`.display`), JetBrains Mono for labels and
+  metadata (`.mono`, `.eyebrow`), Inter for body copy. All three are bundled through Fontsource so
+  the app renders without a network font request.
+- Components: `.surface` / `.surface-raised` for content, `.btn-primary` (ivory), `.btn-accent`
+  (amber), `.btn-glass` / `.btn-ghost` for secondary actions, `.chip` / `.chip-active` for filters,
+  `.poster-frame` for consistent poster radii and `.hero-scrim` for the billboard wash.
+- Glass is reserved for floating chrome (navigation, mobile dock, player deck, notices). Content
+  surfaces stay flat; a 3.5% grain overlay supplies texture.
+- Layout uses `var(--page-gutter)` and a `1600px` max width; the home hero is an inset billboard
+  that tucks under the floating header.
 
 ## Configuration modules
 

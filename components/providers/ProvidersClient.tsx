@@ -457,11 +457,12 @@ export function ProvidersClient() {
 
   if (loading && providers.length === 0) {
     return (
-      <div className="mx-auto w-full max-w-[1300px] px-4 py-12 sm:px-6 lg:px-10">
-        <div className="skeleton h-10 w-64 rounded-xl" />
+      <div className="mx-auto w-full max-w-[1600px] px-[var(--page-gutter)] py-12">
+        <div className="skeleton h-3 w-28 rounded" />
+        <div className="skeleton mt-4 h-14 w-96 rounded-xl" />
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
           {Array.from({ length: 4 }).map((_, index) => (
-            <div key={index} className="skeleton h-36 rounded-2xl" />
+            <div key={index} className="skeleton h-36 rounded-xl" />
           ))}
         </div>
       </div>
@@ -469,31 +470,29 @@ export function ProvidersClient() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-4 pb-24 pt-8 sm:px-6 lg:px-10">
+    <div className="mx-auto w-full max-w-[1600px] px-[var(--page-gutter)] pb-24 pt-10 sm:pt-14">
       <div className="flex flex-col gap-5 pb-7 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="text-[0.66rem] font-semibold uppercase tracking-[0.24em] text-white/40">
-            Control room
-          </p>
-          <h1 className="mt-2 font-display text-4xl font-semibold tracking-[-0.035em] text-white sm:text-5xl">
-            Providers &amp; plugins
+          <p className="eyebrow eyebrow-accent">Control room</p>
+          <h1 className="display mt-3 text-[clamp(2.6rem,6vw,4.6rem)] text-[#f6f0e3]">
+            Providers &amp; <span className="italic text-accent">plugins</span>
           </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-mist">
+          <p className="mt-4 max-w-2xl text-sm leading-7 text-mist">
             Cloud Peek is provider-agnostic. Enable built-in sources, install sandboxed web
             plugins, and add CloudStream-format repositories. Android extensions are catalogued
             but never executed.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="glass-soft flex items-center gap-1.5 rounded-full px-3 py-1.5 text-mist">
+          <span className="chip">
             <ServerCog className="size-3.5" />
             {settings?.database ?? "database"}
           </span>
-          <span className="glass-soft flex items-center gap-1.5 rounded-full px-3 py-1.5 text-mist">
+          <span className="chip">
             <Plug className="size-3.5" />
             {providers.length} providers
           </span>
-          <span className="glass-soft flex items-center gap-1.5 rounded-full px-3 py-1.5 text-mist">
+          <span className="chip">
             <Puzzle className="size-3.5" />
             {installableCount} web extensions
           </span>
@@ -572,7 +571,7 @@ export function ProvidersClient() {
         )}
       </section>
 
-      <div className="glass-soft mt-8 flex items-center gap-1 overflow-x-auto rounded-full p-1 sm:w-fit">
+      <div className="mt-8 flex items-center gap-1 overflow-x-auto rounded-full border border-white/[0.08] bg-white/[0.02] p-1 sm:w-fit">
         {(
           [
             { key: "providers", label: "Providers", icon: PlayIcon },
@@ -588,7 +587,9 @@ export function ProvidersClient() {
               onClick={() => setTab(entry.key)}
               className={cn(
                 "flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition",
-                tab === entry.key ? "bg-white text-[#0a0b0f]" : "text-mist hover:text-white",
+                tab === entry.key
+                  ? "bg-[#f6f0e3] text-[#14110c]"
+                  : "text-mist hover:text-white",
               )}
             >
               <Icon className="size-3.5" />

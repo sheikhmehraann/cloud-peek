@@ -7,6 +7,7 @@ import { decodeTorrentTarget, prewarmTorrent, probeTorrent, type TorrentProbe } 
 import { hostMatchesAllowlist } from "@/lib/net/ssrf";
 import { withTimeout } from "@/lib/async";
 import { getActiveProvider, getProviderRegistry } from "@/lib/providers/registry";
+import { loadHomeCore } from "@/lib/providers/home-snapshot";
 import {
   findEpisode,
   findNextEpisode,
@@ -101,59 +102,71 @@ function fallbackDetails(provider: Provider, summary: PublicSummary): PublicDeta
 
 export async function getHome(profileId: string | null): Promise<HomeResponse> {
   const registry = await getProviderRegistry();
-  const errors: ProviderFailure[] = [];
-  const shelves: PublicShelf[] = [];
-  let featuredSummary: PublicSummary | null = null;
+  const core = await loadHomeCore(registry.signature, async () => {
+    const errors: ProviderFailure[] = [];
+    const shelves: PublicShelf[] = [];
+    let featuredSummary: PublicSummary | null = null;
 
-  const results = await Promise.allSettled(
-    registry.activeProviders.map(async (provider) => {
-      const home = await loadProviderHome(provider, registry.signature);
-      return { provider, home };
-    }),
-  );
+    const results = await Promise.allSettled(
+      registry.activeProviders.map(async (provider) => {
+        const home = await loadProviderHome(provider, registry.signature);
+        return { provider, home };
+      }),
+    );
 
-  results.forEach((result, index) => {
-    const provider = registry.activeProviders[index];
-    if (result.status === "rejected") {
-      errors.push(failure(provider, result.reason));
-      return;
-    }
-    const home = result.value.home;
-    home.shelves.forEach((shelf, shelfIndex) => {
-      const items = shelf.items
-        .map((item) => toPublicSummary(provider, item))
-        .filter((item, itemIndex, all) => all.findIndex((entry) => entry.key === item.key) === itemIndex)
-        .slice(0, 30);
-      if (items.length === 0) return;
-      shelves.push({
-        id: `${provider.manifest.id}:${shelfIndex}`,
-        title: shelf.title,
-        provider: { id: provider.manifest.id, name: provider.manifest.name },
-        items,
+    results.forEach((result, index) => {
+      const provider = registry.activeProviders[index];
+      if (result.status === "rejected") {
+        errors.push(failure(provider, result.reason));
+        return;
+      }
+      const home = result.value.home;
+      home.shelves.forEach((shelf, shelfIndex) => {
+        const items = shelf.items
+          .map((item) => toPublicSummary(provider, item))
+          .filter(
+            (item, itemIndex, all) =>
+              all.findIndex((entry) => entry.key === item.key) === itemIndex,
+          )
+          .slice(0, 30);
+        if (items.length === 0) return;
+        shelves.push({
+          id: `${provider.manifest.id}:${shelfIndex}`,
+          title: shelf.title,
+          provider: { id: provider.manifest.id, name: provider.manifest.name },
+          items,
+        });
       });
+      if (!featuredSummary && home.featured) {
+        featuredSummary = toPublicSummary(provider, home.featured);
+      }
     });
-    if (!featuredSummary && home.featured) {
-      featuredSummary = toPublicSummary(provider, home.featured);
-    }
-  });
 
-  let featured: PublicDetails | null = null;
-  if (featuredSummary) {
-    const summary = featuredSummary as PublicSummary;
-    try {
-      const details = await getMediaDetails(summary.key);
-      featured = details;
-    } catch {
-      const provider = registry.activeProviders.find(
-        (entry) => entry.manifest.id === summary.provider.id,
-      );
-      if (provider) featured = fallbackDetails(provider, summary);
+    let featured: PublicDetails | null = null;
+    if (featuredSummary) {
+      const summary = featuredSummary as PublicSummary;
+      try {
+        const details = await getMediaDetails(summary.key);
+        featured = details;
+      } catch {
+        const provider = registry.activeProviders.find(
+          (entry) => entry.manifest.id === summary.provider.id,
+        );
+        if (provider) featured = fallbackDetails(provider, summary);
+      }
     }
-  }
+
+    return { signature: registry.signature, shelves, featured, providerErrors: errors };
+  });
 
   const continueItems = profileId ? await continueWatching(profileId, 12) : [];
 
-  return { shelves, featured, continue: continueItems, providerErrors: errors };
+  return {
+    shelves: core.shelves,
+    featured: core.featured,
+    continue: continueItems,
+    providerErrors: core.providerErrors,
+  };
 }
 
 

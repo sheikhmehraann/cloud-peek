@@ -10,8 +10,9 @@ export const metadata: Metadata = {
 
 function SearchFallback() {
   return (
-    <div className="mx-auto w-full max-w-[1500px] px-4 pt-16 sm:px-6 lg:px-10">
-      <div className="mx-auto h-12 w-72 rounded-xl skeleton" />
+    <div className="mx-auto w-full max-w-[1600px] px-[var(--page-gutter)] pt-16">
+      <div className="skeleton h-3 w-28 rounded" />
+      <div className="skeleton mt-4 h-14 w-80 rounded-xl" />
       <div className="mt-12">
         <GridSkeleton count={12} />
       </div>

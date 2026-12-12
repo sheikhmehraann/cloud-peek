@@ -657,11 +657,13 @@ export function VideoPlayer({
       </video>
 
       {waiting && !error && (
-        <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black/10">
-          <div className="flex flex-col items-center gap-3">
-            <LoaderCircle className="size-11 spinner text-accent" />
+        <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black/15">
+          <div className="flex flex-col items-center gap-4">
+            <span className="grid size-14 place-items-center rounded-full border border-white/10 bg-black/40 backdrop-blur-md">
+              <LoaderCircle className="size-6 spinner text-accent" />
+            </span>
             {activeSource?.kind === "torrent" && (
-              <p className="glass max-w-xs rounded-full px-4 py-1.5 text-center text-[0.7rem] leading-5 text-white/75">
+              <p className="glass max-w-xs rounded-full px-4 py-1.5 text-center text-[0.68rem] leading-5 text-white/75">
                 Connecting to the swarm — the stream starts on its own.
               </p>
             )}
@@ -670,9 +672,10 @@ export function VideoPlayer({
       )}
 
       {error && (
-        <div className="absolute inset-0 z-40 grid place-items-center bg-black/85 p-6 text-center">
+        <div className="absolute inset-0 z-40 grid place-items-center bg-black/88 p-6 text-center">
           <div className="max-w-md">
-            <p className="font-display text-xl font-semibold text-white">Playback error</p>
+            <p className="eyebrow eyebrow-accent">Projection interrupted</p>
+            <p className="display mt-2 text-2xl text-[#f6f0e3]">Playback error</p>
             <p className="mt-2 text-sm leading-6 text-mist">{error}</p>
             <button
               type="button"
@@ -686,7 +689,7 @@ export function VideoPlayer({
                   if (started) void video.play().catch(() => undefined);
                 }
               }}
-              className="mt-5 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#0a0b0f]"
+              className="btn-primary mt-5 h-11 px-5"
             >
               <RotateCcw className="size-4" />
               Retry
@@ -696,13 +699,11 @@ export function VideoPlayer({
       )}
 
       {(!started || ended) && !error && !waiting && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-gradient-to-t from-black/85 via-black/30 to-black/40 p-6 text-center">
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-gradient-to-t from-black/90 via-black/40 to-black/50 p-6 text-center">
           {ended ? (
             <>
-              <p className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-accent/80">
-                Playback finished
-              </p>
-              <h2 className="mt-2 max-w-lg font-display text-3xl font-semibold text-white">{title}</h2>
+              <p className="eyebrow eyebrow-accent">The end</p>
+              <h2 className="display mt-2 max-w-lg text-3xl text-[#f6f0e3]">{title}</h2>
               <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
@@ -714,17 +715,13 @@ export function VideoPlayer({
                       void video.play();
                     }
                   }}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-5 py-3 text-sm font-medium text-white"
+                  className="btn-glass h-11 px-5"
                 >
                   <RotateCcw className="size-4" />
                   Watch again
                 </button>
                 {nextLabel && onNext && (
-                  <button
-                    type="button"
-                    onClick={onNext}
-                    className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-[#0a0b0f]"
-                  >
+                  <button type="button" onClick={onNext} className="btn-primary h-11 px-5">
                     <SkipForward className="size-4" />
                     {nextLabel}
                   </button>
@@ -736,13 +733,14 @@ export function VideoPlayer({
               <button
                 type="button"
                 onClick={togglePlay}
-                className="grid size-20 place-items-center rounded-full bg-white text-[#0a0a0c] shadow-[0_20px_60px_-15px_rgba(255,255,255,0.45)] transition hover:scale-105"
+                className="grid size-[4.5rem] place-items-center rounded-full bg-[#f6f0e3] text-[#14110c] shadow-[0_24px_70px_-18px_rgba(233,180,76,0.55)] transition hover:scale-105 hover:bg-white"
                 aria-label="Play"
               >
-                <Play className="ml-1 size-8 fill-current" />
+                <Play className="ml-1 size-7 fill-current" />
               </button>
-              <h2 className="mt-6 max-w-xl font-display text-2xl font-semibold text-white">{title}</h2>
-              <p className="mt-2 text-sm text-white/55">
+              <p className="eyebrow mt-6">Cloud Peek presents</p>
+              <h2 className="display mt-2 max-w-xl text-3xl text-[#f6f0e3]">{title}</h2>
+              <p className="mono mt-2 text-[0.6rem] uppercase tracking-[0.16em] text-white/55">
                 {startPosition > 10
                   ? `Resume from ${formatTime(startPosition)}`
                   : "Press play to start streaming"}
@@ -754,21 +752,21 @@ export function VideoPlayer({
 
       <div
         className={cn(
-          "absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/75 to-transparent p-4 pb-12 transition-opacity duration-300 sm:p-5",
+          "absolute inset-x-0 top-0 z-20 hidden bg-gradient-to-b from-black/75 to-transparent p-4 pb-12 transition-opacity duration-300 sm:block sm:p-5",
           controlsVisible || !playing ? "opacity-100" : "pointer-events-none opacity-0",
         )}
       >
         <p className="line-clamp-1 text-sm font-medium text-white/85">{title}</p>
         {activeSource && (
-          <p className="mt-0.5 text-[0.68rem] uppercase tracking-[0.16em] text-white/40">
-            {activeSource.quality} · {activeSource.type.toUpperCase()}
+          <p className="mono mt-1 text-[0.55rem] uppercase tracking-[0.16em] text-white/40">
+            {activeSource.quality} · {activeSource.type.toUpperCase()} · Signed proxy
           </p>
         )}
       </div>
 
       {notice && (
         <div className="absolute left-1/2 top-16 z-40 w-[min(92%,28rem)] -translate-x-1/2">
-          <div className="glass rounded-2xl px-4 py-2.5 text-center text-[0.7rem] leading-5 text-white/85">
+          <div className="glass rounded-xl px-4 py-2.5 text-center text-[0.7rem] leading-5 text-white/85">
             {notice}
           </div>
         </div>
@@ -776,15 +774,15 @@ export function VideoPlayer({
 
       <div
         className={cn(
-          "absolute inset-x-0 bottom-0 z-30 px-3 pb-3 pt-20 transition-opacity duration-300 sm:px-5 sm:pb-4",
+          "absolute inset-x-0 bottom-0 z-30 px-2 pb-2 pt-10 transition-opacity duration-300 sm:px-5 sm:pb-4 sm:pt-20",
           controlsVisible || !playing || menu !== "none"
             ? "opacity-100"
             : "pointer-events-none opacity-0",
         )}
       >
-        <div className="glass-strong mx-auto max-w-[1180px] rounded-[1.15rem] px-3 pb-2 pt-3 sm:px-4">
+        <div className="glass-strong mx-auto max-w-[1180px] rounded-xl px-2.5 pb-1.5 pt-2.5 sm:px-4 sm:pb-2 sm:pt-3">
         <div className="relative mb-2">
-          <div className="pointer-events-none absolute left-0 right-0 top-1/2 h-1 -translate-y-1/2 overflow-hidden rounded-full bg-white/15">
+          <div className="pointer-events-none absolute left-0 right-0 top-1/2 h-[3px] -translate-y-1/2 overflow-hidden rounded-full bg-white/15">
             <div className="absolute inset-y-0 left-0 bg-white/20" style={{ width: `${bufferedPercent}%` }} />
             <div className="absolute inset-y-0 left-0 bg-accent" style={{ width: `${progressPercent}%` }} />
           </div>
@@ -861,7 +859,7 @@ export function VideoPlayer({
             />
           </div>
 
-          <span className="ml-1 text-[0.7rem] tabular-nums text-white/65 sm:text-xs">
+          <span className="mono ml-1 text-[0.62rem] tracking-[0.04em] text-white/65 sm:text-[0.68rem]">
             {formatTime(currentTime)} <span className="text-white/30">/</span>{" "}
             {hasPlayableTime ? formatTime(duration) : "—"}
           </span>
@@ -882,8 +880,8 @@ export function VideoPlayer({
                   <Subtitles className="size-[18px]" />
                 </button>
                 {menu === "subtitles" && (
-                  <div className="glass-strong absolute bottom-12 right-0 w-60 overflow-hidden rounded-2xl p-1.5">
-                    <p className="px-3 py-2 text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-mist/60">
+                  <div className="glass-strong absolute bottom-12 right-0 w-60 overflow-hidden rounded-xl p-1.5">
+                    <p className="mono px-3 py-2 text-[0.55rem] uppercase tracking-[0.18em] text-mist/60">
                       Subtitles
                     </p>
                     <button
@@ -926,8 +924,8 @@ export function VideoPlayer({
                 <Settings className={cn("size-[18px] transition", menu === "settings" && "rotate-45 text-accent")} />
               </button>
               {menu === "settings" && (
-                <div className="glass-strong absolute bottom-12 right-0 w-64 overflow-hidden rounded-2xl p-1.5">
-                  <p className="px-3 py-2 text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-mist/60">
+                <div className="glass-strong absolute bottom-12 right-0 w-64 overflow-hidden rounded-xl p-1.5">
+                  <p className="mono px-3 py-2 text-[0.55rem] uppercase tracking-[0.18em] text-mist/60">
                     Quality
                   </p>
                   {sources.map((source, index) => (
@@ -944,7 +942,7 @@ export function VideoPlayer({
                       {index === sourceIndex && <Check className="size-3.5 text-accent" />}
                     </button>
                   ))}
-                  <p className="mt-1 border-t border-white/[0.06] px-3 pb-1 pt-3 text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-mist/60">
+                  <p className="mono mt-1 border-t border-white/[0.06] px-3 pb-1 pt-3 text-[0.55rem] uppercase tracking-[0.18em] text-mist/60">
                     Speed
                   </p>
                   <div className="flex flex-wrap gap-1 px-2 pb-2 pt-1">

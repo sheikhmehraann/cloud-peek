@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   CalendarClock,
-  Compass,
   Film,
   Flame,
   LoaderCircle,
@@ -111,23 +110,20 @@ export function BrowseClient() {
   }, [load]);
 
   return (
-    <div className="mx-auto w-full max-w-[1500px] px-4 pb-24 pt-10 sm:px-6 lg:px-10">
+    <div className="mx-auto w-full max-w-[1600px] px-[var(--page-gutter)] pb-24 pt-10 sm:pt-14">
       <div className="max-w-3xl">
-        <p className="flex items-center gap-2 text-[0.65rem] font-semibold uppercase tracking-[0.22em] text-accent/80">
-          <Compass className="size-3.5" />
-          Worldwide catalogue
-        </p>
-        <h1 className="mt-3 text-balance font-display text-4xl font-semibold tracking-[-0.035em] text-white sm:text-5xl">
-          Everything, all the way down
+        <p className="eyebrow eyebrow-accent">Worldwide catalogue</p>
+        <h1 className="display mt-3 text-balance text-[clamp(2.6rem,6vw,4.8rem)] text-[#f6f0e3]">
+          The whole <span className="italic text-accent">catalogue</span>
         </h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-mist">
+        <p className="mt-4 max-w-2xl text-sm leading-7 text-mist">
           Every movie and series the catalogue addons know about, page after page — not just the
           rows on the home page. Pick a lane and keep loading.
         </p>
       </div>
 
-      <div className="mt-8 flex flex-wrap items-center gap-2">
-        <div className="glass-soft flex items-center gap-1 rounded-full p-1">
+      <div className="mt-8 flex flex-wrap items-center gap-2.5">
+        <div className="flex w-full items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.02] p-1 sm:w-auto">
           {TYPES.map((entry) => {
             const Icon = entry.icon;
             return (
@@ -136,10 +132,10 @@ export function BrowseClient() {
                 type="button"
                 onClick={() => setParams({ type: entry.value })}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition",
+                  "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition sm:flex-none",
                   type === entry.value
-                    ? "bg-white text-[#0a0b0f]"
-                    : "text-white/60 hover:text-white",
+                    ? "bg-[#f6f0e3] text-[#14110c]"
+                    : "text-mist/75 hover:text-white",
                 )}
               >
                 <Icon className="size-3.5" />
@@ -149,7 +145,7 @@ export function BrowseClient() {
           })}
         </div>
 
-        <div className="glass-soft flex items-center gap-1 rounded-full p-1">
+        <div className="flex w-full items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.02] p-1 sm:w-auto">
           {SORTS.map((entry) => {
             const Icon = entry.icon;
             return (
@@ -158,10 +154,10 @@ export function BrowseClient() {
                 type="button"
                 onClick={() => setParams({ sort: entry.value })}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition",
+                  "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition sm:flex-none sm:px-3.5",
                   sort === entry.value
-                    ? "bg-white text-[#0a0b0f]"
-                    : "text-white/60 hover:text-white",
+                    ? "bg-[#f6f0e3] text-[#14110c]"
+                    : "text-mist/75 hover:text-white",
                 )}
               >
                 <Icon className="size-3.5" />
@@ -177,12 +173,7 @@ export function BrowseClient() {
           <button
             type="button"
             onClick={() => setParams({ genre: "" })}
-            className={cn(
-              "rounded-full border px-3 py-1 text-[0.7rem] transition",
-              genre
-                ? "border-white/[0.08] bg-white/[0.025] text-mist hover:border-accent/25 hover:text-white"
-                : "border-white/30 bg-white text-[#0a0b0f]",
-            )}
+            className={cn("chip px-3 py-1 text-[0.58rem] transition", !genre && "chip-active")}
           >
             All genres
           </button>
@@ -192,10 +183,8 @@ export function BrowseClient() {
               type="button"
               onClick={() => setParams({ genre: entry })}
               className={cn(
-                "rounded-full border px-3 py-1 text-[0.7rem] transition",
-                genre === entry
-                  ? "border-white/30 bg-white text-[#0a0b0f]"
-                  : "border-white/[0.08] bg-white/[0.025] text-mist hover:border-accent/25 hover:text-white",
+                "chip px-3 py-1 text-[0.58rem] transition hover:text-white",
+                genre === entry && "chip-active",
               )}
             >
               {entry}
@@ -204,8 +193,18 @@ export function BrowseClient() {
         </div>
       )}
 
+      <div className="mt-8 flex items-center justify-between border-b border-white/[0.07] pb-3">
+        <p className="mono text-[0.58rem] uppercase tracking-[0.16em] text-mist/55">
+          {type === "movie" ? "Films" : "Series"}
+          {genre ? ` · ${genre}` : ""} · page {page}
+        </p>
+        <p className="mono text-[0.58rem] uppercase tracking-[0.16em] text-mist/40">
+          {items.length} loaded
+        </p>
+      </div>
+
       {error && (
-        <div className="mt-8 flex items-start gap-2.5 rounded-2xl border border-red-500/20 bg-red-500/[0.06] px-5 py-4 text-sm text-red-200">
+        <div className="mt-8 flex items-start gap-2.5 rounded-xl border border-red-400/20 bg-red-500/[0.06] px-5 py-4 text-sm text-red-200">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
           <p>{error}</p>
         </div>
@@ -217,18 +216,18 @@ export function BrowseClient() {
         </div>
       ) : items.length > 0 ? (
         <>
-          <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
+          <div className="mt-8 grid grid-cols-2 gap-x-3.5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
             {items.map((item, index) => (
               <MediaCard key={`${item.key}-${index}`} item={item} eager={index < 8} />
             ))}
           </div>
           {hasNext && (
-            <div className="mt-10 flex justify-center">
+            <div className="mt-12 flex justify-center">
               <button
                 type="button"
                 disabled={loading}
                 onClick={() => void load(page + 1, false)}
-                className="glass-strong inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-medium text-white transition hover:bg-white/[0.08] disabled:opacity-50"
+                className="btn-glass h-12 px-7"
               >
                 {loading ? (
                   <LoaderCircle className="size-4 spinner" />
@@ -242,8 +241,8 @@ export function BrowseClient() {
         </>
       ) : (
         !loading && (
-          <div className="mt-16 text-center">
-            <h2 className="font-display text-xl font-semibold text-white">Nothing in this lane</h2>
+          <div className="mt-20 text-center">
+            <h2 className="display text-2xl text-[#f6f0e3]">Nothing in this lane</h2>
             <p className="mt-2 text-sm text-mist">
               The catalogue returned no titles for this combination. Try another genre.
             </p>

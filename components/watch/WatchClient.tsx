@@ -216,18 +216,17 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
 
   if (loading && !data) {
     return (
-      <div className="mx-auto w-full max-w-[1500px] px-4 pb-20 pt-6 sm:px-6 lg:px-10">
-        <div className="skeleton h-5 w-28 rounded" />
-        <div className="mt-5 overflow-hidden rounded-2xl">
-          <div className="skeleton aspect-video w-full" />
-        </div>
-        <div className="mt-8 flex gap-6">
-          <div className="skeleton hidden aspect-[2/3] w-48 rounded-2xl md:block" />
-          <div className="flex-1 space-y-4">
-            <div className="skeleton h-10 w-2/3 rounded-xl" />
-            <div className="skeleton h-4 w-1/2 rounded" />
-            <div className="skeleton h-24 w-full rounded-xl" />
+      <div className="mx-auto w-full max-w-[1700px] px-[var(--page-gutter)] pb-20 pt-6">
+        <div className="skeleton h-3 w-28 rounded" />
+        <div className="skeleton mt-4 aspect-video w-full rounded-xl" />
+        <div className="mt-9 grid gap-10 lg:grid-cols-[minmax(0,1fr)_370px]">
+          <div className="space-y-4">
+            <div className="skeleton h-3 w-24 rounded" />
+            <div className="skeleton h-14 w-2/3 rounded-xl" />
+            <div className="skeleton h-3.5 w-1/2 rounded" />
+            <div className="skeleton h-28 w-full rounded-xl" />
           </div>
+          <div className="skeleton hidden h-80 rounded-xl lg:block" />
         </div>
       </div>
     );
@@ -236,26 +235,19 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
   if (error && !data) {
     return (
       <div className="mx-auto flex min-h-[64vh] max-w-lg flex-col items-center justify-center px-6 text-center">
-        <span className="grid size-14 place-items-center rounded-2xl border border-red-500/20 bg-red-500/10 text-red-300">
+        <span className="grid size-14 place-items-center rounded-2xl border border-red-400/20 bg-red-500/10 text-red-300">
           <TriangleAlert className="size-6" />
         </span>
-        <h1 className="mt-5 font-display text-2xl font-semibold text-white">
+        <h1 className="display mt-5 text-3xl text-[#f6f0e3]">
           {error.status === 404 ? "Title not found" : "Could not start playback"}
         </h1>
         <p className="mt-2 text-sm leading-6 text-mist">{error.message}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#0a0b0f] transition hover:bg-white/90"
-          >
+          <button type="button" onClick={() => void load()} className="btn-primary h-11 px-5">
             <RefreshCw className="size-4" />
             Try again
           </button>
-          <Link
-            href="/providers"
-            className="inline-flex items-center gap-2 rounded-full border border-white/12 px-5 py-2.5 text-sm text-white transition hover:border-accent/30"
-          >
+          <Link href="/providers" className="btn-glass h-11 px-5">
             Check providers
           </Link>
         </div>
@@ -270,28 +262,26 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
   const resumeAt = data.progress && !data.progress.completed ? data.progress.position : 0;
 
   return (
-    <div className="mx-auto w-full max-w-[1500px] px-3 pb-20 pt-4 sm:px-6 lg:px-10">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 px-1">
+    <div className="mx-auto w-full max-w-[1700px] px-[var(--page-gutter)] pb-20 pt-4">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Link
           href={`/search?q=${encodeURIComponent(media.title)}`}
-          className="inline-flex items-center gap-1.5 text-xs text-mist transition hover:text-white"
+          className="btn-ghost"
         >
           <ArrowLeft className="size-3.5" />
-          Back
+          Back to search
         </Link>
         <div className="flex items-center gap-2">
-          <span className="glass-soft hidden rounded-full px-2.5 py-1 text-[0.65rem] uppercase tracking-[0.16em] text-mist/75 sm:inline">
-            {media.provider.name}
-          </span>
+          <span className="chip hidden sm:inline-flex">{media.provider.name}</span>
           <button
             type="button"
             onClick={() => void toggleFavorite()}
             disabled={favoriteBusy}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition disabled:opacity-50",
+              "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition disabled:opacity-50",
               favorite
-                ? "border-accent/35 bg-accent/10 text-accent"
-                : "border-white/10 text-mist hover:border-accent/30 hover:text-white",
+                ? "border-accent/40 bg-accent/10 text-accent-soft"
+                : "border-white/10 text-mist hover:border-accent/35 hover:text-white",
             )}
             aria-pressed={favorite}
           >
@@ -307,8 +297,7 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
         </div>
       </div>
 
-      <div className="glass overflow-hidden rounded-[1.6rem] p-1.5 shadow-2xl shadow-black/60 sm:p-2">
-        <div className="overflow-hidden rounded-[1.2rem] bg-black ring-1 ring-white/[0.04]">
+      <div className="poster-frame overflow-hidden border border-white/[0.09] bg-black">
         <VideoPlayer
           key={`${media.key}-${data.episode?.season ?? 0}-${data.episode?.number ?? 0}-${data.sources.map((source) => source.id).join("-")}`}
           sources={data.sources.slice(0, 48)}
@@ -326,170 +315,53 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
           onEnded={onEnded}
           onNext={goToNextEpisode}
         />
-        </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 px-1 text-xs text-mist/55">
+      <div className="mono mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.55rem] uppercase tracking-[0.12em] text-mist/45">
         <span className="flex items-center gap-1.5">
           <span className="size-1.5 rounded-full bg-accent" />
-          {data.sources.length} source{data.sources.length === 1 ? "" : "s"} ranked for smooth playback
+          {data.sources.length} source{data.sources.length === 1 ? "" : "s"} ranked
         </span>
-        <span>Streamed through Cloud Peek's signed proxy</span>
+        <span>Signed proxy</span>
         <span className="hidden sm:inline">Space play · ←/→ seek · C subtitles · F fullscreen</span>
       </div>
 
-      {hasSeasons && season && (
-        <section className="glass mt-10 rounded-2xl p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-display text-xl font-semibold text-white">Episodes</h2>
-              <p className="mt-1 text-xs text-mist">
-                {currentEpisodeLabel(data)}
-              </p>
-            </div>
-            <div className="relative">
-              <select
-                value={season.number}
-                onChange={(event) => {
-                  const nextSeason = Number(event.target.value);
-                  setSelectedSeason(nextSeason);
-                  const target =
-                    data.media.seasons?.find((entry) => entry.number === nextSeason)?.episodes[0];
-                  if (target) goToEpisode(nextSeason, target.number);
-                }}
-                className="glass-soft appearance-none rounded-full py-2 pl-4 pr-9 text-xs font-medium text-white outline-none transition focus:border-white/30"
-                aria-label="Choose season"
-              >
-                {data.media.seasons?.map((entry) => (
-                  <option key={entry.number} value={entry.number}>
-                    {seasonLabel(entry)}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-3.5 -translate-y-1/2 text-mist" />
-            </div>
-          </div>
-          <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {season.episodes.map((episode) => {
-              const active =
-                data.episode?.season === episode.season &&
-                data.episode?.number === episode.number;
-              return (
-                <button
-                  key={`${episode.season}-${episode.number}`}
-                  type="button"
-                  onClick={() => goToEpisode(episode.season, episode.number)}
-                  className={cn(
-                    "group flex items-center gap-3 rounded-xl border p-2.5 text-left transition",
-                    active
-                      ? "border-white/25 bg-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
-                      : "glass-soft border-transparent hover:border-white/15",
-                  )}
-                >
-                  <span className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-lg">
-                    <Poster
-                      src={episode.poster ?? media.poster}
-                      title={episode.title}
-                      className="absolute inset-0"
-                      sizes="112px"
-                    />
-                    <span className="absolute inset-0 grid place-items-center bg-black/25">
-                      {active ? (
-                        <span className="flex items-end gap-0.5">
-                          <span className="h-2 w-1 rounded-full bg-accent" />
-                          <span className="h-3.5 w-1 rounded-full bg-accent" />
-                          <span className="h-2.5 w-1 rounded-full bg-accent" />
-                        </span>
-                      ) : (
-                        <Play className="size-4 fill-white/80 text-white/80 opacity-0 transition group-hover:opacity-100" />
-                      )}
-                    </span>
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-mist/55">
-                      E{String(episode.number).padStart(2, "0")}
-                    </span>
-                    <span className="mt-0.5 line-clamp-2 text-xs font-medium leading-5 text-white/85">
-                      {episode.title}
-                    </span>
-                    {episode.durationSeconds && (
-                      <span className="mt-1 flex items-center gap-1 text-[0.65rem] text-mist/45">
-                        <Clock3 className="size-2.5" />
-                        {formatRuntime(Math.round(episode.durationSeconds / 60))}
-                      </span>
-                    )}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {data.nextEpisode && (
-        <section className="glass mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl px-5 py-4">
-          <div>
-            <p className="text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-accent/75">
-              Up next
-            </p>
-            <p className="mt-1 text-sm font-medium text-white">
-              S{data.nextEpisode.season} E{data.nextEpisode.number} · {data.nextEpisode.title}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={goToNextEpisode}
-            className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#0a0b0f] transition hover:bg-white/90"
-          >
-            <Play className="size-3.5 fill-current" />
-            Play next episode
-          </button>
-        </section>
-      )}
-
-      <section id="details" className="mt-12 grid gap-8 md:grid-cols-[220px_1fr] lg:gap-12">
-        <div className="mx-auto w-40 md:mx-0 md:w-full">
-          <div className="relative aspect-[2/3] overflow-hidden rounded-2xl border border-white/[0.1] shadow-[0_24px_60px_-30px_rgba(0,0,0,0.9)]">
-            <Poster src={media.poster} title={media.title} className="absolute inset-0" eager />
-          </div>
-        </div>
-        <div className="min-w-0">
-          <p className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-white/45">
-            {media.type === "series" ? "Series" : "Feature film"}
+      <div className="mt-9 grid gap-10 lg:grid-cols-[minmax(0,1fr)_370px] lg:gap-14">
+        <section id="details" className="min-w-0">
+          <p className="eyebrow eyebrow-accent">
+            {data.episode
+              ? `S${data.episode.season} · E${data.episode.number}`
+              : media.type === "series"
+                ? "Series"
+                : "Feature film"}
           </p>
-          <h1 className="mt-2 text-balance font-display text-3xl font-semibold tracking-[-0.025em] text-white sm:text-4xl">
+          <h1 className="display mt-2 text-balance text-[clamp(2.2rem,4.4vw,3.8rem)] text-[#f6f0e3]">
             {media.title}
           </h1>
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-mist">
+
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-mist">
             {media.year && (
-              <span className="flex items-center gap-1.5">
-                <CalendarDays className="size-3.5" />
+              <span className="mono flex items-center gap-1.5 text-[0.62rem] tracking-[0.08em]">
+                <CalendarDays className="size-3.5 text-mist/60" />
                 {media.year}
               </span>
             )}
             {formatRuntime(media.runtimeMinutes) && (
-              <span className="flex items-center gap-1.5">
-                <Clock3 className="size-3.5" />
+              <span className="mono flex items-center gap-1.5 text-[0.62rem] tracking-[0.08em]">
+                <Clock3 className="size-3.5 text-mist/60" />
                 {formatRuntime(media.runtimeMinutes)}
               </span>
             )}
             {media.rating && (
-              <span className="flex items-center gap-1.5 text-amber-300">
-                <Star className="size-3.5 fill-current" />
+              <span className="rating-pill gap-1">
+                <Star className="size-3 fill-accent text-accent" />
                 {media.rating.toFixed(1)}
               </span>
             )}
-            {media.provider && (
-              <span className="flex items-center gap-1.5">
-                <Tv className="size-3.5" />
-                {media.provider.name}
-              </span>
-            )}
-            {data.episode && (
-              <span className="rounded-full border border-accent/20 bg-accent/[0.06] px-2 py-0.5 text-accent/90">
-                S{data.episode.season} E{data.episode.number}
-              </span>
-            )}
+            <span className="mono flex items-center gap-1.5 text-[0.62rem] tracking-[0.08em]">
+              <Tv className="size-3.5 text-mist/60" />
+              {media.provider.name}
+            </span>
           </div>
 
           {(media.genres?.length ?? 0) > 0 && (
@@ -498,7 +370,7 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
                 <Link
                   key={genre}
                   href={`/search?q=${encodeURIComponent(genre)}`}
-                  className="rounded-full border border-white/[0.08] bg-white/[0.025] px-2.5 py-1 text-[0.7rem] text-mist transition hover:border-accent/25 hover:text-white"
+                  className="chip px-2.5 py-1 text-[0.55rem] transition hover:border-accent/40 hover:text-accent-soft"
                 >
                   {genre}
                 </Link>
@@ -506,13 +378,13 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
             </div>
           )}
 
-          <p className="mt-5 max-w-3xl whitespace-pre-line text-sm leading-7 text-mist">
+          <p className="mt-6 max-w-3xl whitespace-pre-line text-[0.9rem] leading-7 text-mist">
             {media.description || "No synopsis was supplied by this provider."}
           </p>
 
           {(media.cast?.length ?? 0) > 0 && (
-            <div className="mt-6">
-              <p className="flex items-center gap-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-mist/55">
+            <div className="mt-7 border-t border-white/[0.06] pt-5">
+              <p className="eyebrow flex items-center gap-1.5">
                 <Users className="size-3.5" />
                 Cast &amp; crew
               </p>
@@ -523,15 +395,159 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
           )}
 
           {data.subtitles.length > 0 && (
-            <p className="mt-6 text-xs text-mist/45">
-              Subtitles available:{" "}
+            <p className="mono mt-5 text-[0.56rem] uppercase tracking-[0.1em] text-mist/40">
+              Subtitles ·{" "}
               {[...new Set(data.subtitles.map((subtitle) => languageLabel(subtitle.language)))].join(
-                ", ",
+                " · ",
               )}
             </p>
           )}
-        </div>
-      </section>
+
+          {data.nextEpisode && (
+            <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/[0.08] bg-white/[0.02] px-5 py-4">
+              <div>
+                <p className="eyebrow eyebrow-accent">Up next</p>
+                <p className="mt-1 text-sm font-medium text-[#f0e9db]">
+                  S{data.nextEpisode.season} E{data.nextEpisode.number} ·{" "}
+                  {data.nextEpisode.title}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={goToNextEpisode}
+                className="btn-primary h-10 px-4 text-xs"
+              >
+                <Play className="size-3.5 fill-current" />
+                Play next
+              </button>
+            </div>
+          )}
+        </section>
+
+        <aside className="lg:sticky lg:top-24 lg:self-start">
+          {hasSeasons && season ? (
+            <div className="rounded-xl border border-white/[0.08] bg-[#0e0c09]">
+              <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3.5">
+                <div>
+                  <p className="eyebrow">Episodes</p>
+                  <p className="mt-1 text-sm font-medium text-[#f0e9db]">
+                    {seasonLabel(season)}
+                  </p>
+                </div>
+                <div className="relative">
+                  <select
+                    value={season.number}
+                    onChange={(event) => {
+                      const nextSeason = Number(event.target.value);
+                      setSelectedSeason(nextSeason);
+                      const target =
+                        data.media.seasons?.find((entry) => entry.number === nextSeason)
+                          ?.episodes[0];
+                      if (target) goToEpisode(nextSeason, target.number);
+                    }}
+                    className="mono appearance-none rounded-full border border-white/10 bg-white/[0.03] py-1.5 pl-3 pr-8 text-[0.62rem] uppercase tracking-[0.08em] text-[#f0e9db] outline-none transition focus:border-accent/40"
+                    aria-label="Choose season"
+                  >
+                    {data.media.seasons?.map((entry) => (
+                      <option key={entry.number} value={entry.number}>
+                        {seasonLabel(entry)}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-mist" />
+                </div>
+              </div>
+              <div className="no-scrollbar max-h-[560px] overflow-y-auto p-2">
+                {season.episodes.map((episode) => {
+                  const active =
+                    data.episode?.season === episode.season &&
+                    data.episode?.number === episode.number;
+                  return (
+                    <button
+                      key={`${episode.season}-${episode.number}`}
+                      type="button"
+                      onClick={() => goToEpisode(episode.season, episode.number)}
+                      className={cn(
+                        "group flex w-full items-center gap-3 rounded-lg border p-2 text-left transition",
+                        active
+                          ? "border-accent/30 bg-accent/[0.07]"
+                          : "border-transparent hover:bg-white/[0.04]",
+                      )}
+                    >
+                      <span className="poster-frame relative aspect-video w-24 shrink-0 overflow-hidden border border-white/[0.06]">
+                        <Poster
+                          src={episode.poster ?? media.poster}
+                          title={episode.title}
+                          className="absolute inset-0"
+                          sizes="96px"
+                        />
+                        <span className="absolute inset-0 grid place-items-center bg-black/25">
+                          {active ? (
+                            <span className="flex items-end gap-0.5">
+                              <span className="h-2 w-1 rounded-full bg-accent" />
+                              <span className="h-3.5 w-1 rounded-full bg-accent" />
+                              <span className="h-2.5 w-1 rounded-full bg-accent" />
+                            </span>
+                          ) : (
+                            <Play className="size-4 fill-white/80 text-white/80 opacity-0 transition group-hover:opacity-100" />
+                          )}
+                        </span>
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="mono block text-[0.52rem] uppercase tracking-[0.14em] text-mist/45">
+                          Episode {String(episode.number).padStart(2, "0")}
+                        </span>
+                        <span className="mt-0.5 line-clamp-2 text-xs font-medium leading-5 text-[#f0e9db]/90">
+                          {episode.title}
+                        </span>
+                        {episode.durationSeconds && (
+                          <span className="mono mt-1 flex items-center gap-1 text-[0.52rem] text-mist/40">
+                            <Clock3 className="size-2.5" />
+                            {formatRuntime(Math.round(episode.durationSeconds / 60))}
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-white/[0.08] bg-[#0e0c09] p-5">
+              <p className="eyebrow">The screening</p>
+              <dl className="mt-4 space-y-3 text-xs">
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-mist/55">Provider</dt>
+                  <dd className="text-[#f0e9db]">{media.provider.name}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-mist/55">Sources</dt>
+                  <dd className="mono text-[#f0e9db]">{data.sources.length}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-mist/55">Subtitles</dt>
+                  <dd className="mono text-[#f0e9db]">{data.subtitles.length}</dd>
+                </div>
+                {formatRuntime(media.runtimeMinutes) && (
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-mist/55">Runtime</dt>
+                    <dd className="mono text-[#f0e9db]">{formatRuntime(media.runtimeMinutes)}</dd>
+                  </div>
+                )}
+              </dl>
+              <button
+                type="button"
+                onClick={() => void toggleFavorite()}
+                disabled={favoriteBusy}
+                className="btn-glass mt-5 h-10 w-full text-xs"
+              >
+                <Heart className={cn("size-3.5", favorite && "fill-current text-accent")} />
+                {favorite ? "Remove from favourites" : "Add to favourites"}
+              </button>
+            </div>
+          )}
+        </aside>
+      </div>
     </div>
   );
 }

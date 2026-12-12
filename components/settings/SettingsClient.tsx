@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -173,11 +173,12 @@ export function SettingsClient() {
 
   if (loading && !settings) {
     return (
-      <div className="mx-auto w-full max-w-[1100px] px-4 py-12 sm:px-6 lg:px-10">
-        <div className="skeleton h-10 w-52 rounded-xl" />
+      <div className="mx-auto w-full max-w-[1200px] px-[var(--page-gutter)] py-12">
+        <div className="skeleton h-3 w-28 rounded" />
+        <div className="skeleton mt-4 h-14 w-72 rounded-xl" />
         <div className="mt-8 grid gap-3 md:grid-cols-2">
           {Array.from({ length: 4 }).map((_, index) => (
-            <div key={index} className="skeleton h-40 rounded-2xl" />
+            <div key={index} className="skeleton h-40 rounded-xl" />
           ))}
         </div>
       </div>
@@ -185,15 +186,13 @@ export function SettingsClient() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1100px] px-4 pb-24 pt-8 sm:px-6 lg:px-10">
+    <div className="mx-auto w-full max-w-[1200px] px-[var(--page-gutter)] pb-24 pt-10 sm:pt-14">
       <div className="pb-7">
-        <p className="text-[0.66rem] font-semibold uppercase tracking-[0.24em] text-white/40">
-          Under the hood
-        </p>
-        <h1 className="mt-2 font-display text-4xl font-semibold tracking-[-0.035em] text-white sm:text-5xl">
-          Settings
+        <p className="eyebrow eyebrow-accent">Under the hood</p>
+        <h1 className="display mt-3 text-[clamp(2.6rem,6vw,4.4rem)] text-[#f6f0e3]">
+          The <span className="italic text-accent">settings</span>
         </h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-mist">
+        <p className="mt-4 max-w-2xl text-sm leading-7 text-mist">
           Addons, deployment details, local profile controls and links to the source. Cloud Peek
           does not require an account; your profile lives in a first-party HttpOnly cookie.
         </p>
@@ -207,7 +206,7 @@ export function SettingsClient() {
       )}
 
       <div className="mt-2 grid gap-3 md:grid-cols-2">
-        <section className="glass rounded-2xl p-5">
+        <section className="rounded-xl border border-white/[0.08] bg-[#0e0c09] p-5">
           <div className="flex items-center gap-2">
             <Server className="size-4 text-accent" />
             <h2 className="font-display text-sm font-semibold text-white">Deployment</h2>
@@ -238,7 +237,7 @@ export function SettingsClient() {
           </dl>
         </section>
 
-        <section className="glass rounded-2xl p-5">
+        <section className="rounded-xl border border-white/[0.08] bg-[#0e0c09] p-5">
           <div className="flex items-center gap-2">
             <Activity className="size-4 text-accent" />
             <h2 className="font-display text-sm font-semibold text-white">Health</h2>
@@ -294,7 +293,7 @@ export function SettingsClient() {
           </button>
         </section>
 
-        <section className="glass rounded-2xl p-5">
+        <section className="rounded-xl border border-white/[0.08] bg-[#0e0c09] p-5">
           <div className="flex items-center gap-2">
             <Database className="size-4 text-accent" />
             <h2 className="font-display text-sm font-semibold text-white">Content &amp; plugins</h2>
@@ -329,7 +328,7 @@ export function SettingsClient() {
           </div>
         </section>
 
-        <section className="glass rounded-2xl p-5">
+        <section className="rounded-xl border border-white/[0.08] bg-[#0e0c09] p-5">
           <div className="flex items-center gap-2">
             <UserRound className="size-4 text-accent" />
             <h2 className="font-display text-sm font-semibold text-white">Local profile</h2>
@@ -351,7 +350,7 @@ export function SettingsClient() {
         </section>
       </div>
 
-      <section className="glass mt-8 rounded-2xl p-5">
+      <section className="mt-8 rounded-xl border border-white/[0.08] bg-[#0e0c09] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Layers className="size-4 text-accent" />
@@ -504,7 +503,7 @@ export function SettingsClient() {
         </div>
       </section>
 
-      <section className="glass mt-8 rounded-2xl p-5">
+      <section className="mt-8 rounded-xl border border-white/[0.08] bg-[#0e0c09] p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="grid size-9 place-items-center rounded-xl border border-white/10 bg-ink text-white">

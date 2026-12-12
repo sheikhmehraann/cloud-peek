@@ -149,11 +149,17 @@ export function LibraryClient() {
 
   if (loading && !data) {
     return (
-      <div className="mx-auto w-full max-w-[1500px] px-4 py-10 sm:px-6 lg:px-10">
-        <div className="skeleton h-10 w-52 rounded-xl" />
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <div key={index} className="skeleton h-28 rounded-2xl" />
+      <div className="mx-auto w-full max-w-[1600px] px-[var(--page-gutter)] py-12">
+        <div className="skeleton h-3 w-28 rounded" />
+        <div className="skeleton mt-4 h-14 w-72 rounded-xl" />
+        <div className="mt-10 grid gap-3 sm:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <div key={index} className="skeleton h-24 rounded-xl" />
+          ))}
+        </div>
+        <div className="mt-10 space-y-2">
+          {Array.from({ length: 5 }).map((_, index) => (
+            <div key={index} className="skeleton h-24 rounded-xl" />
           ))}
         </div>
       </div>
@@ -163,16 +169,12 @@ export function LibraryClient() {
   if (error && !data) {
     return (
       <div className="mx-auto flex min-h-[60vh] max-w-lg flex-col items-center justify-center px-6 text-center">
-        <span className="grid size-14 place-items-center rounded-2xl border border-red-500/20 bg-red-500/10 text-red-300">
+        <span className="grid size-14 place-items-center rounded-2xl border border-red-400/20 bg-red-500/10 text-red-300">
           <TriangleAlert className="size-6" />
         </span>
-        <h1 className="mt-5 font-display text-2xl font-semibold text-white">Library unavailable</h1>
+        <h1 className="display mt-5 text-3xl text-[#f6f0e3]">Library unavailable</h1>
         <p className="mt-2 text-sm leading-6 text-mist">{error}</p>
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#0a0b0f] transition hover:bg-white/90"
-        >
+        <button type="button" onClick={() => void load()} className="btn-primary mt-6 h-11 px-5">
           <RefreshCw className="size-4" />
           Retry
         </button>
@@ -183,18 +185,17 @@ export function LibraryClient() {
   if (!data) return null;
 
   const empty = data.history.length === 0 && data.favorites.length === 0;
+  const activeCount = tab === "history" ? data.history.length : data.favorites.length;
 
   return (
-    <div className="mx-auto w-full max-w-[1500px] px-4 pb-24 pt-8 sm:px-6 lg:px-10">
-      <div className="flex flex-col gap-5 pb-6 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mx-auto w-full max-w-[1600px] px-[var(--page-gutter)] pb-24 pt-10 sm:pt-14">
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[0.66rem] font-semibold uppercase tracking-[0.24em] text-white/40">
-            Your space
-          </p>
-          <h1 className="mt-2 font-display text-4xl font-semibold tracking-[-0.035em] text-white sm:text-5xl">
-            Library
+          <p className="eyebrow eyebrow-accent">Your space</p>
+          <h1 className="display mt-3 text-[clamp(2.6rem,6vw,4.6rem)] text-[#f6f0e3]">
+            The <span className="italic text-accent">library</span>
           </h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-mist">
+          <p className="mt-4 max-w-xl text-sm leading-7 text-mist">
             Watch history and favourites are stored in this deployment and tied to an anonymous
             browser cookie. No account, no email.
           </p>
@@ -203,63 +204,83 @@ export function LibraryClient() {
           <button
             type="button"
             onClick={() => void load()}
-            className="glass grid size-10 place-items-center rounded-full text-mist transition hover:text-white"
+            className="grid size-10 place-items-center rounded-full border border-white/10 text-mist transition hover:border-white/25 hover:text-white"
             aria-label="Refresh library"
           >
             <RefreshCw className={cn("size-4", loading && "spinner")} />
           </button>
-          <Link
-            href="/settings"
-            className="glass rounded-full px-4 py-2.5 text-xs font-medium text-white/80 transition hover:border-white/25 hover:text-white"
-          >
+          <Link href="/settings" className="btn-glass h-10 px-4 text-xs">
             Local profile
           </Link>
         </div>
       </div>
 
+      <div className="mt-9 grid gap-px overflow-hidden rounded-xl border border-white/[0.07] bg-white/[0.06] sm:grid-cols-3">
+        {[
+          { label: "In progress", value: data.continue.length, href: null },
+          { label: "Watch history", value: data.history.length, href: null },
+          { label: "Favourites", value: data.favorites.length, href: null },
+        ].map((stat) => (
+          <div key={stat.label} className="bg-[#0e0c09] px-5 py-4">
+            <p className="mono text-[0.55rem] uppercase tracking-[0.18em] text-mist/50">
+              {stat.label}
+            </p>
+            <p className="display mt-1 text-3xl text-[#f6f0e3]">{stat.value}</p>
+          </div>
+        ))}
+      </div>
+
       {data.continue.length > 0 && (
-        <div className="mt-8">
+        <div className="mt-12">
           <ContinueWatching items={data.continue} />
         </div>
       )}
 
-      <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
-        <div className="glass-soft flex items-center gap-1 rounded-full p-1">
+      <div className="mt-12 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07]">
+        <div className="flex items-center gap-6">
           <button
             type="button"
             onClick={() => setTab("history")}
             className={cn(
-              "flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition",
-              tab === "history" ? "bg-white text-[#0a0b0f]" : "text-mist hover:text-white",
+              "relative flex items-center gap-2 pb-3 text-sm font-medium transition",
+              tab === "history" ? "text-[#f6f0e3]" : "text-mist/60 hover:text-white",
             )}
           >
-            <History className="size-3.5" />
+            <History className="size-4" />
             History
-            <span className="rounded-full bg-white/[0.08] px-1.5 text-[0.62rem] text-white/60">
-              {data.history.length}
-            </span>
+            <span className="mono text-[0.6rem] text-mist/50">{data.history.length}</span>
+            <span
+              className={cn(
+                "absolute inset-x-0 bottom-0 h-px bg-accent",
+                tab === "history" ? "opacity-100" : "opacity-0",
+              )}
+            />
           </button>
           <button
             type="button"
             onClick={() => setTab("favorites")}
             className={cn(
-              "flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition",
-              tab === "favorites" ? "bg-white text-[#0a0b0f]" : "text-mist hover:text-white",
+              "relative flex items-center gap-2 pb-3 text-sm font-medium transition",
+              tab === "favorites" ? "text-[#f6f0e3]" : "text-mist/60 hover:text-white",
             )}
           >
-            <Heart className="size-3.5" />
+            <Heart className="size-4" />
             Favourites
-            <span className="rounded-full bg-white/[0.08] px-1.5 text-[0.62rem] text-white/60">
-              {data.favorites.length}
-            </span>
+            <span className="mono text-[0.6rem] text-mist/50">{data.favorites.length}</span>
+            <span
+              className={cn(
+                "absolute inset-x-0 bottom-0 h-px bg-accent",
+                tab === "favorites" ? "opacity-100" : "opacity-0",
+              )}
+            />
           </button>
         </div>
-        {(tab === "history" ? data.history.length : data.favorites.length) > 0 && (
+        {activeCount > 0 && (
           <button
             type="button"
             onClick={() => void clearAll(tab)}
             disabled={busy === `all-${tab}`}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-xs text-mist transition hover:border-red-400/30 hover:text-red-300 disabled:opacity-50"
+            className="mb-2 inline-flex items-center gap-1.5 text-xs text-mist/60 transition hover:text-red-300 disabled:opacity-50"
           >
             {busy === `all-${tab}` ? (
               <LoaderCircle className="size-3.5 spinner" />
@@ -276,15 +297,12 @@ export function LibraryClient() {
           <span className="grid size-16 place-items-center rounded-2xl border border-white/10 bg-white/[0.03] text-mist">
             <History className="size-7" />
           </span>
-          <h2 className="mt-5 font-display text-2xl font-semibold text-white">Nothing here yet</h2>
+          <h2 className="display mt-5 text-2xl text-[#f6f0e3]">Nothing here yet</h2>
           <p className="mt-2 max-w-md text-sm leading-6 text-mist">
             Start watching something and Cloud Peek will remember your place. Favourite a title to
             find it quickly later.
           </p>
-          <Link
-            href="/"
-            className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#0a0b0f] transition hover:bg-white/90"
-          >
+          <Link href="/" className="btn-primary mt-6 h-11 px-5">
             <Play className="size-4 fill-current" />
             Browse films
           </Link>
@@ -293,26 +311,23 @@ export function LibraryClient() {
         data.history.length === 0 ? (
           <p className="mt-16 text-center text-sm text-mist">No watch history yet.</p>
         ) : (
-          <div className="mt-6 space-y-2">
+          <div className="mt-6 divide-y divide-white/[0.05]">
             {data.history.map((entry) => {
               const percent =
                 entry.duration > 0
                   ? Math.min(100, Math.round((entry.position / entry.duration) * 100))
                   : 0;
               return (
-                <div
-                  key={entry.id}
-                  className="group flex flex-wrap items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3 transition hover:border-white/[0.12] sm:flex-nowrap"
-                >
+                <div key={entry.id} className="group flex flex-wrap items-center gap-4 py-4 sm:flex-nowrap">
                   <Link
                     href={historyHref(entry)}
-                    className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-lg sm:w-36"
+                    className="poster-frame relative aspect-video w-32 shrink-0 overflow-hidden border border-white/[0.08] sm:w-40"
                   >
                     <Poster
                       src={entry.poster}
                       title={entry.title}
                       className="absolute inset-0"
-                      sizes="144px"
+                      sizes="160px"
                     />
                     <span className="absolute inset-x-0 bottom-0 h-1 bg-black/50">
                       <span className="block h-full bg-accent" style={{ width: `${percent}%` }} />
@@ -321,11 +336,11 @@ export function LibraryClient() {
                   <div className="min-w-0 flex-1">
                     <Link
                       href={historyHref(entry)}
-                      className="line-clamp-1 text-sm font-medium text-white/90 transition hover:text-accent-soft"
+                      className="line-clamp-1 text-[0.94rem] font-medium text-[#f0e9db] transition hover:text-accent-soft"
                     >
                       {entry.title}
                     </Link>
-                    <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-mist/60">
+                    <p className="mono mt-1.5 flex flex-wrap items-center gap-2 text-[0.56rem] uppercase tracking-[0.1em] text-mist/55">
                       {entry.type === "series" ? (
                         <span className="flex items-center gap-1">
                           <Tv className="size-3" />
@@ -335,10 +350,10 @@ export function LibraryClient() {
                       ) : (
                         <span>{entry.providerName ?? "Movie"}</span>
                       )}
-                      <span className="text-white/20">·</span>
+                      <span className="text-white/15">·</span>
                       <span>{entry.completed ? "Finished" : `${percent}% watched`}</span>
                     </p>
-                    <p className="mt-1 flex items-center gap-1 text-[0.68rem] text-mist/40">
+                    <p className="mt-1.5 flex items-center gap-1.5 text-[0.68rem] text-mist/45">
                       <Clock3 className="size-3" />
                       {entry.completed
                         ? `Watched ${formatDate(entry.updatedAt)}`
@@ -348,7 +363,7 @@ export function LibraryClient() {
                   <div className="flex items-center gap-1.5">
                     <Link
                       href={historyHref(entry)}
-                      className="grid size-9 place-items-center rounded-full border border-white/10 text-white transition hover:border-accent/35 hover:text-accent"
+                      className="grid size-9 place-items-center rounded-full border border-white/10 text-[#f6f0e3] transition hover:border-accent/40 hover:text-accent"
                       aria-label={`Play ${entry.title}`}
                     >
                       <Play className="ml-0.5 size-3.5 fill-current" />
@@ -384,7 +399,7 @@ export function LibraryClient() {
           </button>
         </div>
       ) : (
-        <div className="mt-6 grid grid-cols-2 gap-x-3.5 gap-y-7 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+        <div className="mt-8 grid grid-cols-2 gap-x-3.5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
           {data.favorites.map((entry) => (
             <div key={entry.id} className="group/fav relative">
               <MediaCard item={favoriteToSummary(entry)} />

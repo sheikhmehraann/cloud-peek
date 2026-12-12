@@ -27,6 +27,7 @@ Coverage targets the security- and correctness-critical modules that do not need
 | `tests/unit/mp4.test.ts` | MP4 `moov` atom detection, fast-start and non-fast-start layouts |
 | `tests/unit/vidlink.test.ts` | DASH `SegmentTemplate` substitution, manifest rewriting, placeholder rejection, CDN host matching |
 | `tests/unit/stream-rank.test.ts` | Health tiers, HTTP vs measured torrent ordering, dead-swarm demotion, availability flags |
+| `tests/unit/home-snapshot.test.ts` | Home shell persistence, signature invalidation, stale-while-revalidate, failed-refresh fallback |
 
 Run a single file with `npx vitest run tests/unit/tokens.test.ts`.
 

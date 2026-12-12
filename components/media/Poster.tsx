@@ -5,11 +5,12 @@ import { Clapperboard } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 function initialsFor(title: string): string {
-  return title
-    .split(/\s+/)
-    .filter(Boolean)
+  const words = title.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "CP";
+  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
+  return words
     .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase())
+    .map((word) => word[0]?.toUpperCase() ?? "")
     .join("");
 }
 
@@ -60,14 +61,14 @@ export function Poster({
         />
       ) : (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-3 text-center">
-          <Clapperboard className="size-5 text-accent/50" aria-hidden="true" />
-          <span className="font-display text-2xl font-semibold tracking-tight text-white/55">
+          <Clapperboard className="size-5 text-accent/40" aria-hidden="true" />
+          <span className="display text-3xl text-white/55">
             {initialsFor(title) || "CP"}
           </span>
-          <span className="line-clamp-2 text-[0.65rem] leading-4 text-white/35">{title}</span>
+          <span className="line-clamp-2 text-[0.62rem] leading-4 text-white/30">{title}</span>
         </div>
       )}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent opacity-80" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent opacity-80" />
     </div>
   );
 }

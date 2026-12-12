@@ -39,9 +39,14 @@ live GCP project — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the guarde
   seconds instead of hanging on an empty swarm, and the player fails over after 15–25 seconds
   without progress, resumes at the same position and watches for streams that stop advancing
   without firing `waiting`.
-- **Liquid Glass interface** — Apple-style frosted surfaces with real backdrop blur, a specular
-  rim, a floating capsule navigation and an iOS-style bottom dock on phones, a full-bleed hero,
-  rating pills and a frosted player control deck.
+- **Projection-room interface** — a warm near-black canvas, marquee amber accent and ivory type,
+  Instrument Serif display headings against JetBrains Mono labels and Inter body copy, an inset
+  billboard hero, poster rails with scroll-aware arrows, a floating glass navigation bar and an
+  iOS-style bottom dock on phones. Glass is reserved for floating chrome, the player deck and
+  notices; content sits on flat surfaces. A 3.5% film-grain overlay is the only texture.
+- **Worldwide catalogue** — `/browse` pages through every movie and series the catalogue addons
+  know, with type, sort and genre filters and 50 titles per page, so the catalogue is not limited
+  to the rows on the home page.
 - **Providers** — four built-in public-media libraries: Internet Archive (public-domain films,
   silent era, sci-fi, classic TV, cartoons), Wikimedia Commons (freely licensed films and
   animation), NASA (missions, launches and documentaries) and TED (technology, science, design,
@@ -153,6 +158,7 @@ npm run smoke -- --base http://localhost:3000
 | `COMMUNITY_AUTO_SYNC` | No | Set `false` to stop the background catalogue sync. Default `true`. |
 | `NEXT_PUBLIC_SITE_URL` | Production | Public origin, e.g. `https://cloudpeek.example.com`. |
 | `NEXT_PUBLIC_REPO_URL` | No | GitHub repository link shown in the UI. |
+| `HOME_SNAPSHOT_PATH` | No | Where the last home-catalogue snapshot is persisted for instant restarts. Defaults to `cloud-peek-home.json` in the OS temp directory. |
 
 Never commit `.env`. `.data/` and `.env` are gitignored.
 

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Film, LoaderCircle, Search, Sparkles, TriangleAlert, Tv } from "lucide-react";
+import { ArrowRight, Film, LoaderCircle, Search, Sparkles, TriangleAlert, Tv } from "lucide-react";
 import { api, ApiError } from "@/lib/client/api";
 import type { PublicSummary, SearchData } from "@/lib/client/types";
 import { MediaCard } from "@/components/media/MediaCard";
@@ -133,60 +133,55 @@ export function SearchClient() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1500px] px-4 pb-20 pt-5 sm:px-6 sm:pt-7 lg:px-10">
-      <div className="mx-auto max-w-3xl text-center">
-        <p className="text-[0.66rem] font-semibold uppercase tracking-[0.26em] text-white/40">
-          Search worldwide
-        </p>
-        <h1 className="mt-3 text-balance font-display text-4xl font-semibold tracking-[-0.035em] text-white sm:text-5xl">
-          Find your next watch
+    <div className="mx-auto w-full max-w-[1600px] px-[var(--page-gutter)] pb-20 pt-10 sm:pt-14">
+      <div className="max-w-3xl">
+        <p className="eyebrow eyebrow-accent">Search worldwide</p>
+        <h1 className="display mt-3 text-balance text-[clamp(2.6rem,6vw,4.6rem)] text-[#f6f0e3]">
+          Find your next <span className="italic text-accent">watch</span>
         </h1>
-        <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-mist">
+        <p className="mt-4 max-w-xl text-sm leading-7 text-mist">
           Every movie and series on IMDb, playable through your installed addons — plus Internet
           Archive, Wikimedia, NASA, TED and any repository you add.
         </p>
-
-        <form onSubmit={submit} className="relative mx-auto mt-8 max-w-2xl" role="search">
-          <div className="glass-strong flex h-14 items-center gap-2 rounded-full p-1.5 pl-5 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)]">
-            <Search className="size-5 shrink-0 text-white/45" />
-            <input
-              type="search"
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              placeholder="Search by title, actor, director, genre…"
-              aria-label="Search"
-              autoFocus
-              className="h-full min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-white/35"
-            />
-            <button
-              type="submit"
-              className="h-full shrink-0 rounded-full bg-white px-5 text-sm font-semibold text-[#0a0b0f] transition hover:bg-white/90 sm:px-6"
-            >
-              Search
-            </button>
-          </div>
-        </form>
-
-        {!query && (
-          <div className="mx-auto mt-5 flex max-w-2xl flex-wrap justify-center gap-2">
-            {SUGGESTIONS.map((suggestion) => (
-              <button
-                key={suggestion}
-                type="button"
-                onClick={() => searchSuggestion(suggestion)}
-                className="glass-soft rounded-full px-3.5 py-1.5 text-xs text-white/65 transition hover:border-white/25 hover:text-white"
-              >
-                {suggestion}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
+      <form onSubmit={submit} className="relative mt-8 max-w-3xl" role="search">
+        <div className="surface-raised flex h-[3.65rem] items-center gap-2 rounded-full p-1.5 pl-5 transition focus-within:border-accent/45">
+          <Search className="size-5 shrink-0 text-mist/70" />
+          <input
+            type="search"
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            placeholder="Search by title, actor, director, genre…"
+            aria-label="Search"
+            autoFocus
+            className="h-full min-w-0 flex-1 bg-transparent text-base text-[#f4efe5] outline-none placeholder:text-mist/45 focus-visible:outline-none"
+          />
+          <button type="submit" className="btn-accent h-full shrink-0 px-6 text-sm">
+            Search
+          </button>
+        </div>
+      </form>
+
+      {!query && (
+        <div className="mt-4 flex max-w-3xl flex-wrap gap-2">
+          {SUGGESTIONS.map((suggestion) => (
+            <button
+              key={suggestion}
+              type="button"
+              onClick={() => searchSuggestion(suggestion)}
+              className="chip px-3 py-1.5 text-[0.6rem] transition hover:border-accent/40 hover:text-accent-soft"
+            >
+              {suggestion}
+            </button>
+          ))}
+        </div>
+      )}
+
       {query && (
-        <div className="mt-10">
-          <div className="flex flex-col gap-4 border-b border-white/[0.06] pb-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="glass-soft flex items-center gap-1 rounded-full p-1">
+        <div className="mt-12">
+          <div className="flex flex-col gap-4 border-b border-white/[0.07] pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.02] p-1">
               {TYPES.map((entry) => {
                 const Icon = entry.icon;
                 return (
@@ -197,8 +192,8 @@ export function SearchClient() {
                     className={cn(
                       "flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition",
                       type === entry.value
-                        ? "bg-white text-[#0a0b0f]"
-                        : "text-white/60 hover:text-white",
+                        ? "bg-[#f6f0e3] text-[#14110c]"
+                        : "text-mist/75 hover:text-white",
                     )}
                   >
                     <Icon className="size-3.5" />
@@ -207,7 +202,7 @@ export function SearchClient() {
                 );
               })}
             </div>
-            <p className="text-xs text-mist">
+            <p className="mono text-[0.6rem] uppercase tracking-[0.14em] text-mist/60">
               {loading && page === 1
                 ? "Searching providers…"
                 : searched
@@ -217,8 +212,8 @@ export function SearchClient() {
           </div>
 
           {providerErrors.length > 0 && (
-            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-400/15 bg-amber-400/[0.05] px-4 py-3 text-xs text-amber-100/75">
-              <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-amber-300" />
+            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-accent/15 bg-accent/[0.04] px-4 py-3 text-xs text-accent-soft/75">
+              <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-accent" />
               <p>
                 {providerErrors.map((entry) => `${entry.providerName}: ${entry.message}`).join(" · ")}
               </p>
@@ -226,29 +221,29 @@ export function SearchClient() {
           )}
 
           {error && (
-            <div className="mt-6 rounded-2xl border border-red-500/20 bg-red-500/[0.06] px-5 py-4 text-sm text-red-200">
+            <div className="mt-6 rounded-xl border border-red-400/20 bg-red-500/[0.06] px-5 py-4 text-sm text-red-200">
               {error}
             </div>
           )}
 
           {loading && page === 1 ? (
-            <div className="mt-7">
+            <div className="mt-8">
               <GridSkeleton count={12} />
             </div>
           ) : items.length > 0 ? (
             <>
-              <div className="mt-7 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+              <div className="mt-8 grid grid-cols-2 gap-x-3.5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
                 {items.map((item, index) => (
                   <MediaCard key={`${item.key}-${index}`} item={item} eager={index < 6} />
                 ))}
               </div>
               {hasNext && (
-                <div className="mt-10 flex justify-center">
+                <div className="mt-12 flex justify-center">
                   <button
                     type="button"
                     disabled={loading}
                     onClick={() => setPage((current) => current + 1)}
-                    className="glass-strong inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-medium text-white transition hover:bg-white/[0.08] disabled:opacity-50"
+                    className="btn-glass h-12 px-7"
                   >
                     {loading ? (
                       <LoaderCircle className="size-4 spinner" />
@@ -261,22 +256,19 @@ export function SearchClient() {
               )}
             </>
           ) : !loading && searched ? (
-            <div className="mt-16 flex flex-col items-center text-center">
-              <span className="glass grid size-14 place-items-center rounded-2xl text-mist">
+            <div className="mt-20 flex flex-col items-center text-center">
+              <span className="grid size-14 place-items-center rounded-2xl border border-white/10 bg-white/[0.03] text-mist">
                 <Search className="size-6" />
               </span>
-              <h2 className="mt-5 font-display text-xl font-semibold text-white">
+              <h2 className="display mt-5 text-2xl text-[#f6f0e3]">
                 Nothing matching “{query}”
               </h2>
               <p className="mt-2 max-w-sm text-sm leading-6 text-mist">
                 Try a shorter title, a year, or a broader genre. Not every provider indexes the
-                same catalog.
+                same catalogue.
               </p>
-              <Link
-                href="/"
-                className="glass mt-5 rounded-full px-4 py-2 text-xs font-medium text-white transition hover:border-white/25"
-              >
-                Back to home
+              <Link href="/browse" className="btn-glass mt-6 h-10 px-4 text-xs">
+                Browse the catalogue <ArrowRight className="size-3.5" />
               </Link>
             </div>
           ) : null}
@@ -284,7 +276,7 @@ export function SearchClient() {
       )}
 
       {!query && (
-        <div className="mx-auto mt-16 grid max-w-4xl gap-3 sm:grid-cols-3">
+        <div className="mt-20 grid max-w-5xl gap-px overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.06] sm:grid-cols-3">
           {[
             {
               title: "Worldwide catalogue",
@@ -298,13 +290,13 @@ export function SearchClient() {
               title: "Your library stays yours",
               body: "History, favourites and continue-watching live in your own Cloud Peek database, keyed by an anonymous cookie.",
             },
-          ].map((card) => (
-            <div
-              key={card.title}
-              className="glass rounded-2xl p-5"
-            >
-              <h2 className="font-display text-sm font-semibold text-white">{card.title}</h2>
-              <p className="mt-2 text-xs leading-6 text-mist">{card.body}</p>
+          ].map((card, index) => (
+            <div key={card.title} className="bg-[#0e0c09] p-6">
+              <span className="mono text-[0.55rem] tracking-[0.2em] text-accent/70">
+                0{index + 1}
+              </span>
+              <h2 className="display mt-3 text-xl text-[#f6f0e3]">{card.title}</h2>
+              <p className="mt-2 text-xs leading-6 text-mist/80">{card.body}</p>
             </div>
           ))}
         </div>
