@@ -321,7 +321,10 @@ async function loadStreams(details: MediaDetails, episode?: Episode): Promise<Re
     if (result.status === "fulfilled") rawStreams.push(...result.value);
   }
 
-  const sources = [...directSources(rawStreams), ...torrentSources(rawStreams)];
+  // Torrentio returns 300+ near-duplicate releases for popular titles. Keep
+  // the best-ranked ones so the player starts fast and the quality menu stays
+  // usable; direct addon streams are few and always kept.
+  const sources = [...directSources(rawStreams), ...torrentSources(rawStreams).slice(0, 40)];
   if (sources.length === 0) {
     throw new ProviderError(
       "No source addon returned a stream for this title. Install or enable a stream addon in Settings.",

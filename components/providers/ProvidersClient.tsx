@@ -469,31 +469,31 @@ export function ProvidersClient() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-4 pb-20 pt-10 sm:px-6 lg:px-10">
-      <div className="flex flex-col gap-5 border-b border-white/[0.06] pb-7 lg:flex-row lg:items-end lg:justify-between">
+    <div className="mx-auto w-full max-w-[1400px] px-4 pb-24 pt-8 sm:px-6 lg:px-10">
+      <div className="flex flex-col gap-5 pb-7 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-accent/80">
+          <p className="text-[0.66rem] font-semibold uppercase tracking-[0.24em] text-white/40">
             Control room
           </p>
-          <h1 className="mt-2 font-display text-4xl font-semibold tracking-[-0.03em] text-white">
+          <h1 className="mt-2 font-display text-4xl font-semibold tracking-[-0.035em] text-white sm:text-5xl">
             Providers &amp; plugins
           </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-mist">
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-mist">
             Cloud Peek is provider-agnostic. Enable built-in sources, install sandboxed web
             plugins, and add CloudStream-format repositories. Android extensions are catalogued
             but never executed.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-mist">
+          <span className="glass-soft flex items-center gap-1.5 rounded-full px-3 py-1.5 text-mist">
             <ServerCog className="size-3.5" />
             {settings?.database ?? "database"}
           </span>
-          <span className="flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-mist">
+          <span className="glass-soft flex items-center gap-1.5 rounded-full px-3 py-1.5 text-mist">
             <Plug className="size-3.5" />
             {providers.length} providers
           </span>
-          <span className="flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-mist">
+          <span className="glass-soft flex items-center gap-1.5 rounded-full px-3 py-1.5 text-mist">
             <Puzzle className="size-3.5" />
             {installableCount} web extensions
           </span>
@@ -501,13 +501,13 @@ export function ProvidersClient() {
       </div>
 
       {error && (
-        <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-amber-400/15 bg-amber-400/[0.05] px-4 py-3 text-xs text-amber-100/75">
+        <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-amber-400/15 bg-amber-400/[0.05] px-4 py-3 text-xs text-amber-100/75 backdrop-blur-xl">
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-amber-300" />
           {error}
         </div>
       )}
 
-      <section className="mt-6 rounded-2xl border border-white/[0.06] bg-white/[0.018] p-4 sm:p-5">
+      <section className="glass mt-6 rounded-2xl p-4 sm:p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-3">
             <span
@@ -540,7 +540,7 @@ export function ProvidersClient() {
                 onChange={(event) => setTokenInput(event.target.value)}
                 placeholder={adminProtected ? "Paste ADMIN_TOKEN" : "Optional admin token"}
                 autoComplete="off"
-                className="h-10 w-full rounded-full border border-white/10 bg-ink/60 pl-9 pr-3 text-xs text-white outline-none transition placeholder:text-mist/45 focus:border-accent/35"
+                className="h-10 w-full rounded-full border border-white/10 bg-white/[0.04] pl-9 pr-3 text-xs text-white outline-none transition placeholder:text-mist/45 focus:border-white/25"
               />
             </div>
             <button
@@ -572,7 +572,7 @@ export function ProvidersClient() {
         )}
       </section>
 
-      <div className="mt-8 flex items-center gap-1 overflow-x-auto rounded-full border border-white/[0.08] bg-white/[0.02] p-1 sm:w-fit">
+      <div className="glass-soft mt-8 flex items-center gap-1 overflow-x-auto rounded-full p-1 sm:w-fit">
         {(
           [
             { key: "providers", label: "Providers", icon: PlayIcon },
@@ -588,7 +588,7 @@ export function ProvidersClient() {
               onClick={() => setTab(entry.key)}
               className={cn(
                 "flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition",
-                tab === entry.key ? "bg-white/[0.09] text-white" : "text-mist hover:text-white",
+                tab === entry.key ? "bg-white text-[#0a0b0f]" : "text-mist hover:text-white",
               )}
             >
               <Icon className="size-3.5" />
@@ -605,7 +605,7 @@ export function ProvidersClient() {
             return (
               <div
                 key={provider.id}
-                className="flex flex-col gap-4 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 sm:flex-row sm:items-center sm:p-5"
+                className="flex flex-col gap-4 glass rounded-2xl p-4 sm:flex-row sm:items-center sm:p-5"
               >
                 <div className="flex min-w-0 flex-1 items-start gap-4">
                   <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-white/[0.08] bg-ink">
@@ -696,7 +696,7 @@ export function ProvidersClient() {
                 {plugins.map((plugin) => (
                   <div
                     key={plugin.id}
-                    className="flex flex-col gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 sm:flex-row sm:items-center"
+                    className="flex flex-col gap-3 glass rounded-2xl p-4 sm:flex-row sm:items-center"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -785,7 +785,7 @@ export function ProvidersClient() {
             </div>
 
             {communitySync && (communitySync.running || communitySync.total > 0) && (
-              <div className="mt-3 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
+              <div className="glass-soft mt-3 rounded-xl px-3 py-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[0.65rem] text-mist/50">
                   <span>
                     {communitySync.running
@@ -823,7 +823,7 @@ export function ProvidersClient() {
                   value={catalogQuery}
                   onChange={(event) => setCatalogQuery(event.target.value)}
                   placeholder="Search extensions, languages or repositories"
-                  className="h-10 w-full rounded-full border border-white/10 bg-ink/60 pl-9 pr-4 text-xs text-white outline-none transition placeholder:text-mist/35 focus:border-accent/35"
+                  className="h-10 w-full rounded-full border border-white/10 bg-white/[0.04] pl-9 pr-4 text-xs text-white outline-none transition placeholder:text-mist/35 focus:border-white/25"
                 />
               </label>
               <div className="flex gap-1.5">
@@ -856,7 +856,7 @@ export function ProvidersClient() {
                     return (
                       <div
                         key={`${plugin.repositoryId}:${plugin.key}`}
-                        className="rounded-xl border border-white/[0.06] bg-ink/40 p-3.5"
+                        className="glass-soft rounded-xl p-3.5"
                       >
                         <div className="flex items-start gap-3">
                           <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-white/[0.08] bg-white/[0.03]">
@@ -994,7 +994,7 @@ export function ProvidersClient() {
                 )}
               </>
             ) : (
-              <div className="mt-4 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-8 text-center">
+              <div className="mt-4 glass rounded-2xl p-8 text-center">
                 <Puzzle className="mx-auto size-6 text-mist/40" />
                 <p className="mt-3 text-sm text-white">
                   {catalogPlugins.length === 0
@@ -1016,7 +1016,7 @@ export function ProvidersClient() {
         <div className="mt-6 space-y-5">
           <form
             onSubmit={addRepository}
-            className="flex flex-col gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 md:flex-row md:items-center"
+            className="flex flex-col gap-3 glass rounded-2xl p-4 md:flex-row md:items-center"
           >
             <div className="flex-1">
               <label htmlFor="repo-url" className="text-xs font-medium text-white">
@@ -1038,12 +1038,12 @@ export function ProvidersClient() {
                 value={repoInput}
                 onChange={(event) => setRepoInput(event.target.value)}
                 placeholder="https://example.com/repository.json or 864"
-                className="h-10 min-w-0 flex-1 rounded-full border border-white/10 bg-ink/60 px-4 text-xs text-white outline-none transition placeholder:text-mist/35 focus:border-accent/35"
+                className="h-10 min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.04] px-4 text-xs text-white outline-none transition placeholder:text-mist/35 focus:border-white/25"
               />
               <button
                 type="submit"
                 disabled={busy === "add-repository" || !repoInput.trim()}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-semibold text-ink transition hover:bg-accent-soft disabled:opacity-50"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#0a0b0f] transition hover:bg-white/90 disabled:opacity-50"
               >
                 {busy === "add-repository" ? (
                   <LoaderCircle className="size-3.5 spinner" />
@@ -1055,7 +1055,7 @@ export function ProvidersClient() {
             </div>
           </form>
 
-          <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 sm:p-5">
+          <div className="glass rounded-2xl p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-medium text-white">Community repository directory</p>
@@ -1118,7 +1118,7 @@ export function ProvidersClient() {
                 return (
                   <div
                     key={entry.url}
-                    className="flex items-start gap-3 rounded-xl border border-white/[0.05] bg-ink/30 p-3"
+                    className="glass-soft flex items-start gap-3 rounded-xl p-3"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -1168,7 +1168,7 @@ export function ProvidersClient() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
+          <div className="glass rounded-2xl p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-xs font-medium text-white">Community repositories</p>
@@ -1207,7 +1207,7 @@ export function ProvidersClient() {
                 value={repoQuery}
                 onChange={(event) => setRepoQuery(event.target.value)}
                 placeholder="Search repositories by name or URL"
-                className="h-10 w-full rounded-full border border-white/10 bg-ink/60 pl-9 pr-4 text-xs text-white outline-none transition placeholder:text-mist/35 focus:border-accent/35"
+                className="h-10 w-full rounded-full border border-white/10 bg-white/[0.04] pl-9 pr-4 text-xs text-white outline-none transition placeholder:text-mist/35 focus:border-white/25"
               />
             </label>
           </div>
@@ -1216,7 +1216,7 @@ export function ProvidersClient() {
             {repositoryPageItems.map((repository) => (
               <div
                 key={repository.id}
-                className="flex flex-col gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 sm:flex-row sm:items-center"
+                className="flex flex-col gap-3 glass rounded-2xl p-4 sm:flex-row sm:items-center"
               >
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-white">
@@ -1307,7 +1307,7 @@ export function ProvidersClient() {
           )}
 
           {filteredRepositories.length === 0 && (
-            <p className="rounded-2xl border border-white/[0.06] p-6 text-center text-sm text-mist">
+            <p className="glass-soft rounded-2xl p-6 text-center text-sm text-mist">
               No repositories match that search.
             </p>
           )}

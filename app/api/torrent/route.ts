@@ -3,6 +3,7 @@ import { verifyMediaToken } from "@/lib/media/tokens";
 import {
   decodeTorrentTarget,
   openTorrentFile,
+  prefetchTorrentRange,
   readTorrentFile,
 } from "@/lib/torrent/engine";
 import { remuxToFragmentedMp4, resolveFfmpeg } from "@/lib/torrent/remux";
@@ -26,17 +27,13 @@ function jsonError(status: number, message: string): Response {
   });
 }
 
+const STREAM_CHUNK_BYTES = 8 * 1024 * 1024;
+const PREFETCH_BYTES = 8 * 1024 * 1024;
+
 function contentTypeFor(name: string): string {
   if (/\.webm$/i.test(name)) return "video/webm";
   return "video/mp4";
 }
-
-interface ByteRange {
-  start: number;
-  end: number;
-}
-
-/** Parse a single HTTP byte range against a known resource size. */
 
 function nodeStreamToWeb(stream: Readable, signal: AbortSignal): ReadableStream<Uint8Array> {
   const web = Readable.toWeb(stream) as unknown as ReadableStream<Uint8Array>;
@@ -97,9 +94,22 @@ export async function GET(request: Request) {
     }
 
     const start = range ? range.start : 0;
-    const end = range ? range.end : opened.size - 1;
+    const requestedEnd = range ? range.end : opened.size - 1;
+    // Cap each response so a stalled response can never pin the whole file and
+    // so there is always a clear point to read ahead from. The browser simply
+    // requests the next range when this one completes.
+    const end = Math.min(requestedEnd, start + STREAM_CHUNK_BYTES - 1);
     const stream = readTorrentFile(opened.file, start, end);
     const length = end - start + 1;
+
+    if (end < requestedEnd) {
+      prefetchTorrentRange(
+        opened.file,
+        opened.infoHash,
+        end + 1,
+        Math.min(PREFETCH_BYTES, requestedEnd - end),
+      );
+    }
 
     return new Response(nodeStreamToWeb(stream, request.signal), {
       status: range ? 206 : 200,

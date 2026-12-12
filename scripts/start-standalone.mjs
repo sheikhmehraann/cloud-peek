@@ -36,6 +36,9 @@ const hasDatabaseUrl = Boolean(process.env.DATABASE_URL?.trim());
 if (!hasDatabaseUrl && !process.env.SQLITE_PATH?.trim()) {
   env.SQLITE_PATH = path.join(root, ".data", "cloudpeek.db");
 }
+if (!process.env.TORRENT_PATH?.trim()) {
+  env.TORRENT_PATH = path.join(root, ".data", "torrents");
+}
 
 console.log(`[start-standalone] listening on http://${hostname}:${port}`);
 

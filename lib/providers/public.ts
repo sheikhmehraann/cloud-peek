@@ -18,6 +18,7 @@ export function toPublicSummary(provider: Provider, item: MediaSummary): PublicS
     type: item.type,
     year: item.year ?? null,
     poster: item.poster ?? null,
+    rating: item.rating ?? null,
   };
 }
 

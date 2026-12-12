@@ -99,6 +99,36 @@ describe("Stremio stream classification", () => {
     expect(sources[1].quality).toContain("remux");
   });
 
+  it("prefers a lean 1080p MP4 over huge remuxes and CAM rips", () => {
+    const sources = torrentSources([
+      {
+        title: "Interstellar 2014 2160p REMUX DV HDR10+\n👤 900 💾 61.2 GB ⚙️ TorrentGalaxy",
+        infoHash: "0a45f4e2b8e5c1b6e8a5d4c3b2a1908172635443",
+        fileIdx: 0,
+        behaviorHints: { filename: "Interstellar.2014.2160p.REMUX.DV.HDR10+.mkv" },
+        sources: ["tracker:udp://tracker.opentrackr.org:1337/announce"],
+      },
+      {
+        title: "Interstellar 2014 1080p BluRay x264\n👤 220 💾 2.1 GB ⚙️ YTS",
+        infoHash: "1b45f4e2b8e5c1b6e8a5d4c3b2a1908172635444",
+        fileIdx: 0,
+        behaviorHints: { filename: "Interstellar.2014.1080p.BluRay.x264.YIFY.mp4" },
+        sources: ["tracker:udp://open.stealth.si:80/announce"],
+      },
+      {
+        title: "Interstellar 2014 HDCAM\n👤 40 💾 1.3 GB ⚙️ CamSite",
+        infoHash: "2c45f4e2b8e5c1b6e8a5d4c3b2a1908172635445",
+        fileIdx: 0,
+        behaviorHints: { filename: "Interstellar.2014.HDCAM.mp4" },
+        sources: ["tracker:udp://open.stealth.si:80/announce"],
+      },
+    ]);
+    expect(sources.length).toBe(3);
+    expect(sources[0].note).toBe("Interstellar.2014.1080p.BluRay.x264.YIFY.mp4");
+    expect(sources[0].quality).toBe("1080p");
+    expect(sources[sources.length - 1].quality).toBe("CAM");
+  });
+
   it("ignores torrent entries without a hash and de-duplicates", () => {
     const sources = torrentSources([
       { name: "no hash", title: "Nothing", url: "https://example.com/a.mp4" },

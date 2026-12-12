@@ -34,14 +34,22 @@ interface EngineEntry {
 interface TorrentGlobal {
   engines?: Map<string, EngineEntry>;
   janitor?: NodeJS.Timeout;
+  prefetching?: Set<string>;
 }
 
 const globalForTorrent = globalThis as unknown as { __cloudPeekTorrent?: TorrentGlobal };
 const torrentGlobal: TorrentGlobal = (globalForTorrent.__cloudPeekTorrent ??= {});
 
+function projectRoot(): string {
+  const cwd = process.cwd();
+  const standaloneSuffix = `${path.sep}.next${path.sep}standalone`;
+  if (cwd.endsWith(standaloneSuffix)) return path.resolve(cwd, "..", "..");
+  return cwd;
+}
+
 function downloadPath(): string {
   const configured = process.env.TORRENT_PATH?.trim();
-  const dir = configured || path.join(process.cwd(), ".data", "torrents");
+  const dir = configured || path.join(projectRoot(), ".data", "torrents");
   mkdirSync(dir, { recursive: true });
   return dir;
 }
@@ -229,15 +237,51 @@ export function readTorrentFile(
   return file.createReadStream({ start, end });
 }
 
-/** Start fetching metadata and the first pieces before the player asks. */
-export function prewarmTorrent(target: TorrentTarget): void {
-  void openTorrentFile(target)
-    .then((opened) => {
-      const stream = opened.file.createReadStream({ start: 0, end: 1024 * 1024 - 1 });
+/**
+ * Fetch bytes ahead of the active read so the next browser range request is
+ * served from local pieces instead of waiting on the swarm. Best effort: the
+ * stream is dropped as soon as the requested window is satisfied.
+ */
+export function prefetchTorrentRange(
+  file: TorrentFile,
+  infoHash: string,
+  start: number,
+  bytes: number,
+): void {
+  if (bytes <= 0 || start < 0 || start >= file.length) return;
+  const prefetching = (torrentGlobal.prefetching ??= new Set<string>());
+  const end = Math.min(start + bytes - 1, file.length - 1);
+  const key = `${infoHash}:${start}:${end}`;
+  if (prefetching.has(key)) return;
+  prefetching.add(key);
+
+  const timer = setTimeout(() => {
+    try {
+      const stream = file.createReadStream({ start, end });
       let received = 0;
       stream.on("data", (chunk: Buffer) => {
         received += chunk.length;
-        if (received >= 512 * 1024) stream.destroy();
+        if (received >= bytes) stream.destroy();
+      });
+      stream.on("error", () => undefined);
+      stream.on("close", () => prefetching.delete(key));
+    } catch {
+      prefetching.delete(key);
+    }
+  }, 1_000);
+  timer.unref?.();
+}
+
+/** Start fetching metadata and the first megabytes before the player asks. */
+export function prewarmTorrent(target: TorrentTarget): void {
+  void openTorrentFile(target)
+    .then((opened) => {
+      const wanted = Math.min(8 * 1024 * 1024, opened.size);
+      const stream = opened.file.createReadStream({ start: 0, end: wanted - 1 });
+      let received = 0;
+      stream.on("data", (chunk: Buffer) => {
+        received += chunk.length;
+        if (received >= wanted) stream.destroy();
       });
       stream.on("error", () => undefined);
     })

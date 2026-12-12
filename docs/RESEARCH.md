@@ -174,16 +174,44 @@ first run, and the Settings page installs, toggles and removes any other addon U
 
 Torrent results are resolved server-side:
 
-1. Torrentio entries are ranked so browser-native MP4/H.264 releases come first; HEVC/HDR releases
-   are labelled and demoted.
+1. Torrentio entries are ranked by a streaming score: browser-native MP4 and H.264 releases score
+   highest, HEVC/HDR and CAM rips are demoted, and file size is weighed against the bitrate the
+   target quality needs so a 60 GB remux cannot outrank a lean 1080p release.
 2. The winner's `infoHash`, `fileIdx` and trackers are packed into a signed token and exposed as
    `/api/torrent?token=…`; raw magnets never reach the client.
 3. `torrent-stream` joins the swarm and caches pieces under `.data/torrents`. MP4/M4V/WebM files
    are served with HTTP Range support.
 4. MKV/AVI files are piped through ffmpeg (`-c:v copy`, audio to AAC, fragmented MP4), which
    preserves quality and keeps CPU cost low while making the stream playable in every browser.
-5. Opening a watch page pre-warms the highest-ranked torrent so the first play is faster, and the
-   engine releases idle swarms after fifteen minutes.
+5. Range responses are capped at 8 MB and the following 8 MB is prefetched, so the player gets
+   regular progress and the next request is usually already on disk. No unbounded response can
+   pin a stalled read.
+6. Opening a watch page pre-warms the two highest-ranked torrents in parallel, so the first play
+   is faster and an automatic failover lands on a warm swarm. The engine releases idle swarms
+   after fifteen minutes.
+7. The player watches for stalls and media errors: after 15 seconds without progress (40 seconds
+   on a cold start) it moves to the next ranked release, keeps the current position and resumes
+   automatically when the new release has data.
+
+## Liquid Glass interface
+
+The visual system follows the Apple Liquid Glass language used by XKiLLER's CloudStream Pro:
+
+- **Real frosted surfaces** — `.glass`, `.glass-soft` and `.glass-strong` combine translucent
+  fills, `backdrop-filter` blur with saturation, an inset top highlight and a deep drop shadow.
+  They sit above a fixed aurora backdrop, so the blur has colour to refract. Because Lightning CSS
+  can drop the unprefixed property when both variants are declared, `globals.css` only declares
+  `backdrop-filter` and lets the build add prefixes.
+- **Floating navigation** — the desktop header is a capsule with a specular sheen, white active
+  pill and inline search. Phones get an iOS-style bottom dock (`MobileDock`) that is hidden on the
+  watch page so it never covers player controls.
+- **Hero and cards** — the featured title is a full-bleed backdrop with a centred title, rating
+  pill and a white primary action. Cards use large radii, hover lift, a play affordance and IMDb
+  rating pills from the catalogue data.
+- **Player chrome** — the transport controls float as a single frosted deck instead of a full-width
+  gradient, with glass popover menus for quality, speed and subtitles.
+- **Consistent management pages** — Search, Settings, Library and Providers use the same glass
+  cards, pill tabs and white primary buttons.
 
 ## Known limits
 

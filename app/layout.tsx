@@ -3,6 +3,7 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/space-grotesk";
 import "./globals.css";
 import { TopNav } from "@/components/layout/TopNav";
+import { MobileDock } from "@/components/layout/MobileDock";
 import { Footer } from "@/components/layout/Footer";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import { APP_DESCRIPTION, APP_NAME, REPO_URL } from "@/lib/constants";
@@ -47,10 +48,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             Skip to content
           </a>
           <TopNav />
-          <main id="main-content" className="min-h-[70vh]">
+          <main id="main-content" className="min-h-[70vh] pb-24 lg:pb-0">
             {children}
           </main>
           <Footer />
+          <MobileDock />
         </ToastProvider>
       </body>
     </html>

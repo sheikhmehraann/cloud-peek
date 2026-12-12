@@ -23,8 +23,15 @@ live GCP project — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the guarde
 - **Real playback** — MP4 torrents stream straight to the browser with Range seeking. MKV and AVI
   releases are remuxed to fragmented MP4 on the fly: video is copied untouched and audio is
   converted to AAC, so Chromium and Safari can play them. The torrent engine caches pieces in
-  `.data/torrents`, pre-warms the best source when the watch page opens, and also plays HLS and
-  direct addon streams.
+  `.data/torrents` and also plays HLS and direct addon streams.
+- **Buffering protection** — releases are scored for real streamability, not just resolution:
+  lean H.264 MP4s with healthy swarms rank above huge remuxes and HEVC/HDR files. The watch page
+  pre-warms the top two sources in parallel, Range responses are capped at 8 MB and the next 8 MB
+  is fetched ahead, and the player automatically fails over to the next ranked release when a
+  stream stalls or errors.
+- **Liquid Glass interface** — Apple-style frosted surfaces with real backdrop blur, a specular
+  rim, a floating capsule navigation and an iOS-style bottom dock on phones, a full-bleed hero,
+  rating pills and a frosted player control deck.
 - **Providers** — four built-in public-media libraries: Internet Archive (public-domain films,
   silent era, sci-fi, classic TV, cartoons), Wikimedia Commons (freely licensed films and
   animation), NASA (missions, launches and documentaries) and TED (technology, science, design,

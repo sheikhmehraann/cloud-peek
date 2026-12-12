@@ -78,8 +78,43 @@ export function VideoPlayer({
   const [speed, setSpeed] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const activeSource = sources[sourceIndex];
+  const sourceIndexRef = useRef(sourceIndex);
+  sourceIndexRef.current = sourceIndex;
+  const autoSwitches = useRef(0);
+  const autoplayNext = useRef(false);
+  const stallTimer = useRef<number | null>(null);
+  const noticeTimer = useRef<number | null>(null);
+
+  const flashNotice = useCallback((message: string) => {
+    setNotice(message);
+    if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 7000);
+  }, []);
+
+  const switchSource = useCallback(
+    (reason: "stall" | "error"): boolean => {
+      const next = sourceIndexRef.current + 1;
+      if (next >= sources.length || autoSwitches.current >= 4) return false;
+      autoSwitches.current += 1;
+      const video = videoRef.current;
+      resumeTime.current = video?.currentTime ?? resumeTime.current;
+      flashNotice(
+        reason === "stall"
+          ? "This release is buffering slowly — switching to the next best source…"
+          : "This source failed — trying another release…",
+      );
+      setError(null);
+      setWaiting(true);
+      setStarted(true);
+      autoplayNext.current = true;
+      setSourceIndex(next);
+      return true;
+    },
+    [flashNotice, sources.length],
+  );
 
   const showControls = useCallback(() => {
     setControlsVisible(true);
@@ -163,9 +198,28 @@ export function VideoPlayer({
 
     void attach();
 
+    // After an automatic source switch, resume playback as soon as the new
+    // release has data. The original click gesture no longer applies, so a
+    // blocked autoplay falls back to the large Play overlay instead of an
+    // error screen.
+    const maybeAutoplay = () => {
+      video.removeEventListener("canplay", maybeAutoplay);
+      if (disposed || !autoplayNext.current || !video.paused) return;
+      autoplayNext.current = false;
+      void video.play().catch((playError: unknown) => {
+        if (disposed) return;
+        if ((playError as DOMException)?.name === "NotAllowedError") {
+          setStarted(false);
+          setWaiting(false);
+        }
+      });
+    };
+    video.addEventListener("canplay", maybeAutoplay);
+
     const videoElement = video;
     return () => {
       disposed = true;
+      video.removeEventListener("canplay", maybeAutoplay);
       if (hls) hls.destroy();
       videoElement.pause();
       videoElement.removeAttribute("src");
@@ -224,8 +278,32 @@ export function VideoPlayer({
       onPause?.(video.currentTime, Number.isFinite(video.duration) ? video.duration : 0);
       persistProgress(true);
     };
-    const onWaiting = () => setWaiting(true);
-    const onPlaying = () => setWaiting(false);
+    const clearStallTimer = () => {
+      if (stallTimer.current) {
+        window.clearTimeout(stallTimer.current);
+        stallTimer.current = null;
+      }
+    };
+    const onWaiting = () => {
+      setWaiting(true);
+      // A cold torrent can legitimately take up to a minute to connect; a
+      // mid-playback stall is a real problem much sooner. Never leave the
+      // viewer on a dead spinner: switch to the next ranked release.
+      clearStallTimer();
+      const delay = video.currentTime > 1 ? 15_000 : 40_000;
+      stallTimer.current = window.setTimeout(() => {
+        setWaiting(false);
+        if (!switchSource("stall")) {
+          setError(
+            "This release is not buffering. Other sources stay available — pick one from Playback settings.",
+          );
+        }
+      }, delay);
+    };
+    const onPlaying = () => {
+      clearStallTimer();
+      setWaiting(false);
+    };
     const onEndedEvent = () => {
       setEnded(true);
       setPlaying(false);
@@ -238,9 +316,13 @@ export function VideoPlayer({
       setMuted(video.muted);
     };
     const onError = () => {
-      if (video.error) {
-        setError("Playback failed. Try another source or refresh the page.");
-        setWaiting(false);
+      clearStallTimer();
+      if (!video.error) return;
+      setWaiting(false);
+      if (!switchSource("error")) {
+        setError(
+          "Playback failed on this release. Pick another source from Playback settings or refresh the page.",
+        );
       }
     };
 
@@ -257,6 +339,10 @@ export function VideoPlayer({
     video.addEventListener("error", onError);
 
     return () => {
+      if (stallTimer.current) {
+        window.clearTimeout(stallTimer.current);
+        stallTimer.current = null;
+      }
       video.removeEventListener("loadedmetadata", onLoadedMetadata);
       video.removeEventListener("durationchange", onLoadedMetadata);
       video.removeEventListener("timeupdate", onTimeUpdate);
@@ -269,7 +355,7 @@ export function VideoPlayer({
       video.removeEventListener("volumechange", onVolume);
       video.removeEventListener("error", onError);
     };
-  }, [onEnded, onPause, persistProgress, showControls]);
+  }, [onEnded, onPause, persistProgress, showControls, switchSource]);
 
   useEffect(() => {
     const onFullscreen = () => setFullscreen(document.fullscreenElement === containerRef.current);
@@ -282,7 +368,15 @@ export function VideoPlayer({
     if (!video) return;
     if (!started) setStarted(true);
     if (video.paused) {
-      video.play().catch(() => setError("Autoplay was blocked. Press play again."));
+      video.play().catch((playError: unknown) => {
+        // A pending play() rejects with AbortError when the source changes;
+        // the new source is already loading, so this is not a failure.
+        if ((playError as DOMException)?.name === "AbortError") return;
+        setWaiting(false);
+        if ((playError as DOMException)?.name === "NotAllowedError") {
+          setError("Autoplay was blocked. Press play again.");
+        }
+      });
     } else {
       video.pause();
     }
@@ -370,6 +464,8 @@ export function VideoPlayer({
   function selectSource(index: number) {
     const video = videoRef.current;
     resumeTime.current = video?.currentTime ?? 0;
+    autoSwitches.current = 0;
+    setNotice(null);
     setSourceIndex(index);
     setStarted(true);
     setMenu("none");
@@ -411,7 +507,7 @@ export function VideoPlayer({
         ref={videoRef}
         className="absolute inset-0 size-full object-contain"
         playsInline
-        preload="metadata"
+        preload="auto"
         poster={poster ?? undefined}
         onClick={onVideoClick}
         onDoubleClick={() => void toggleFullscreen()}
@@ -432,8 +528,8 @@ export function VideoPlayer({
           <div className="flex flex-col items-center gap-3">
             <LoaderCircle className="size-11 spinner text-accent" />
             {activeSource?.kind === "torrent" && (
-              <p className="max-w-xs rounded-full bg-black/70 px-4 py-1.5 text-center text-[0.7rem] leading-5 text-mist/80">
-                Building the torrent stream — first play can take 10–30 seconds.
+              <p className="glass max-w-xs rounded-full px-4 py-1.5 text-center text-[0.7rem] leading-5 text-white/75">
+                Connecting to the swarm — the stream starts on its own.
               </p>
             )}
           </div>
@@ -448,6 +544,7 @@ export function VideoPlayer({
             <button
               type="button"
               onClick={() => {
+                autoSwitches.current = 0;
                 const video = videoRef.current;
                 setError(null);
                 setWaiting(true);
@@ -456,7 +553,7 @@ export function VideoPlayer({
                   if (started) void video.play().catch(() => undefined);
                 }
               }}
-              className="mt-5 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-ink"
+              className="mt-5 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#0a0b0f]"
             >
               <RotateCcw className="size-4" />
               Retry
@@ -465,7 +562,7 @@ export function VideoPlayer({
         </div>
       )}
 
-      {(!started || ended) && !error && (
+      {(!started || ended) && !error && !waiting && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-gradient-to-t from-black/85 via-black/30 to-black/40 p-6 text-center">
           {ended ? (
             <>
@@ -493,7 +590,7 @@ export function VideoPlayer({
                   <button
                     type="button"
                     onClick={onNext}
-                    className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-semibold text-ink"
+                    className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-[#0a0b0f]"
                   >
                     <SkipForward className="size-4" />
                     {nextLabel}
@@ -506,7 +603,7 @@ export function VideoPlayer({
               <button
                 type="button"
                 onClick={togglePlay}
-                className="grid size-20 place-items-center rounded-full bg-accent text-ink shadow-[0_0_70px_-12px_rgba(124,245,198,0.8)] transition hover:scale-105"
+                className="grid size-20 place-items-center rounded-full bg-white text-[#0a0a0c] shadow-[0_20px_60px_-15px_rgba(255,255,255,0.45)] transition hover:scale-105"
                 aria-label="Play"
               >
                 <Play className="ml-1 size-8 fill-current" />
@@ -536,14 +633,23 @@ export function VideoPlayer({
         )}
       </div>
 
+      {notice && (
+        <div className="absolute left-1/2 top-16 z-40 w-[min(92%,28rem)] -translate-x-1/2">
+          <div className="glass rounded-2xl px-4 py-2.5 text-center text-[0.7rem] leading-5 text-white/85">
+            {notice}
+          </div>
+        </div>
+      )}
+
       <div
         className={cn(
-          "absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/95 via-black/65 to-transparent px-3 pb-3 pt-14 transition-opacity duration-300 sm:px-5 sm:pb-4",
+          "absolute inset-x-0 bottom-0 z-30 px-3 pb-3 pt-20 transition-opacity duration-300 sm:px-5 sm:pb-4",
           controlsVisible || !playing || menu !== "none"
             ? "opacity-100"
             : "pointer-events-none opacity-0",
         )}
       >
+        <div className="glass-strong mx-auto max-w-[1180px] rounded-[1.15rem] px-3 pb-2 pt-3 sm:px-4">
         <div className="relative mb-2">
           <div className="pointer-events-none absolute left-0 right-0 top-1/2 h-1 -translate-y-1/2 overflow-hidden rounded-full bg-white/15">
             <div className="absolute inset-y-0 left-0 bg-white/20" style={{ width: `${bufferedPercent}%` }} />
@@ -643,7 +749,7 @@ export function VideoPlayer({
                   <Subtitles className="size-[18px]" />
                 </button>
                 {menu === "subtitles" && (
-                  <div className="absolute bottom-12 right-0 w-60 overflow-hidden rounded-xl border border-white/10 bg-[#0b121a]/95 p-1.5 shadow-2xl backdrop-blur-xl">
+                  <div className="glass-strong absolute bottom-12 right-0 w-60 overflow-hidden rounded-2xl p-1.5">
                     <p className="px-3 py-2 text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-mist/60">
                       Subtitles
                     </p>
@@ -687,7 +793,7 @@ export function VideoPlayer({
                 <Settings className={cn("size-[18px] transition", menu === "settings" && "rotate-45 text-accent")} />
               </button>
               {menu === "settings" && (
-                <div className="absolute bottom-12 right-0 w-64 overflow-hidden rounded-xl border border-white/10 bg-[#0b121a]/95 p-1.5 shadow-2xl backdrop-blur-xl">
+                <div className="glass-strong absolute bottom-12 right-0 w-64 overflow-hidden rounded-2xl p-1.5">
                   <p className="px-3 py-2 text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-mist/60">
                     Quality
                   </p>
@@ -747,6 +853,7 @@ export function VideoPlayer({
               {fullscreen ? <Minimize className="size-[18px]" /> : <Maximize className="size-[18px]" />}
             </button>
           </div>
+        </div>
         </div>
       </div>
 

@@ -133,36 +133,38 @@ export function SearchClient() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1500px] px-4 pb-20 pt-10 sm:px-6 lg:px-10">
+    <div className="mx-auto w-full max-w-[1500px] px-4 pb-20 pt-5 sm:px-6 sm:pt-7 lg:px-10">
       <div className="mx-auto max-w-3xl text-center">
-        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.24em] text-accent/80">
-          Search every provider
+        <p className="text-[0.66rem] font-semibold uppercase tracking-[0.26em] text-white/40">
+          Search worldwide
         </p>
-        <h1 className="mt-3 font-display text-4xl font-semibold tracking-[-0.03em] text-white sm:text-5xl">
+        <h1 className="mt-3 text-balance font-display text-4xl font-semibold tracking-[-0.035em] text-white sm:text-5xl">
           Find your next watch
         </h1>
         <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-mist">
-          One query fans out to every enabled provider — Internet Archive, Wikimedia Commons,
-          NASA, TED, installed plugins and any repositories you add.
+          Every movie and series on IMDb, playable through your installed addons — plus Internet
+          Archive, Wikimedia, NASA, TED and any repository you add.
         </p>
 
         <form onSubmit={submit} className="relative mx-auto mt-8 max-w-2xl" role="search">
-          <Search className="pointer-events-none absolute left-5 top-1/2 size-5 -translate-y-1/2 text-mist" />
-          <input
-            type="search"
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            placeholder="Search by title, actor, director, genre…"
-            aria-label="Search"
-            autoFocus
-            className="h-14 w-full rounded-full border border-white/10 bg-panel/80 pl-14 pr-32 text-base text-white shadow-2xl shadow-black/30 outline-none backdrop-blur transition placeholder:text-mist/55 focus:border-accent/40"
-          />
-          <button
-            type="submit"
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-ink transition hover:bg-accent-soft"
-          >
-            Search
-          </button>
+          <div className="glass-strong flex h-14 items-center gap-2 rounded-full p-1.5 pl-5 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)]">
+            <Search className="size-5 shrink-0 text-white/45" />
+            <input
+              type="search"
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              placeholder="Search by title, actor, director, genre…"
+              aria-label="Search"
+              autoFocus
+              className="h-full min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-white/35"
+            />
+            <button
+              type="submit"
+              className="h-full shrink-0 rounded-full bg-white px-5 text-sm font-semibold text-[#0a0b0f] transition hover:bg-white/90 sm:px-6"
+            >
+              Search
+            </button>
+          </div>
         </form>
 
         {!query && (
@@ -172,7 +174,7 @@ export function SearchClient() {
                 key={suggestion}
                 type="button"
                 onClick={() => searchSuggestion(suggestion)}
-                className="rounded-full border border-white/[0.08] bg-white/[0.025] px-3 py-1.5 text-xs text-mist transition hover:border-accent/30 hover:text-white"
+                className="glass-soft rounded-full px-3.5 py-1.5 text-xs text-white/65 transition hover:border-white/25 hover:text-white"
               >
                 {suggestion}
               </button>
@@ -184,7 +186,7 @@ export function SearchClient() {
       {query && (
         <div className="mt-10">
           <div className="flex flex-col gap-4 border-b border-white/[0.06] pb-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.02] p-1">
+            <div className="glass-soft flex items-center gap-1 rounded-full p-1">
               {TYPES.map((entry) => {
                 const Icon = entry.icon;
                 return (
@@ -195,8 +197,8 @@ export function SearchClient() {
                     className={cn(
                       "flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition",
                       type === entry.value
-                        ? "bg-white/[0.09] text-white"
-                        : "text-mist hover:text-white",
+                        ? "bg-white text-[#0a0b0f]"
+                        : "text-white/60 hover:text-white",
                     )}
                   >
                     <Icon className="size-3.5" />
@@ -235,7 +237,7 @@ export function SearchClient() {
             </div>
           ) : items.length > 0 ? (
             <>
-              <div className="mt-7 grid grid-cols-2 gap-x-3.5 gap-y-7 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+              <div className="mt-7 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
                 {items.map((item, index) => (
                   <MediaCard key={`${item.key}-${index}`} item={item} eager={index < 6} />
                 ))}
@@ -246,7 +248,7 @@ export function SearchClient() {
                     type="button"
                     disabled={loading}
                     onClick={() => setPage((current) => current + 1)}
-                    className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-panel px-6 py-3 text-sm font-medium text-white transition hover:border-accent/30 disabled:opacity-50"
+                    className="glass-strong inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-medium text-white transition hover:bg-white/[0.08] disabled:opacity-50"
                   >
                     {loading ? (
                       <LoaderCircle className="size-4 spinner" />
@@ -260,7 +262,7 @@ export function SearchClient() {
             </>
           ) : !loading && searched ? (
             <div className="mt-16 flex flex-col items-center text-center">
-              <span className="grid size-14 place-items-center rounded-2xl border border-white/10 bg-white/[0.03] text-mist">
+              <span className="glass grid size-14 place-items-center rounded-2xl text-mist">
                 <Search className="size-6" />
               </span>
               <h2 className="mt-5 font-display text-xl font-semibold text-white">
@@ -272,7 +274,7 @@ export function SearchClient() {
               </p>
               <Link
                 href="/"
-                className="mt-5 rounded-full border border-white/10 px-4 py-2 text-xs font-medium text-white transition hover:border-accent/30"
+                className="glass mt-5 rounded-full px-4 py-2 text-xs font-medium text-white transition hover:border-white/25"
               >
                 Back to home
               </Link>
@@ -285,12 +287,12 @@ export function SearchClient() {
         <div className="mx-auto mt-16 grid max-w-4xl gap-3 sm:grid-cols-3">
           {[
             {
-              title: "Public domain, first",
-              body: "Built-in providers only return feature films, television, cartoons and NASA footage from public or openly licensed collections.",
+              title: "Worldwide catalogue",
+              body: "Cinemeta supplies every IMDb movie and series, Torrentio supplies playable releases and OpenSubtitles adds subtitles.",
             },
             {
-              title: "Providers, not scraping",
-              body: "Plugins declare the domains they may contact. The server fetches through a sandbox and HMAC-signed media proxy.",
+              title: "Addons, not scraping",
+              body: "Every source comes from an open Stremio addon you can install, disable or remove. Streams are fetched and signed server-side.",
             },
             {
               title: "Your library stays yours",
@@ -299,7 +301,7 @@ export function SearchClient() {
           ].map((card) => (
             <div
               key={card.title}
-              className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5"
+              className="glass rounded-2xl p-5"
             >
               <h2 className="font-display text-sm font-semibold text-white">{card.title}</h2>
               <p className="mt-2 text-xs leading-6 text-mist">{card.body}</p>

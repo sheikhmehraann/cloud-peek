@@ -26,7 +26,7 @@ export function ContinueWatching({ items }: { items: HistoryEntry[] }) {
             Picked up where you left off
           </p>
         </div>
-        <Link href="/library" className="text-xs font-medium text-mist transition hover:text-accent">
+        <Link href="/library" className="glass-soft rounded-full px-3.5 py-1.5 text-[0.7rem] font-medium text-white/75 transition hover:border-white/25 hover:text-white">
           View library →
         </Link>
       </div>
@@ -38,7 +38,7 @@ export function ContinueWatching({ items }: { items: HistoryEntry[] }) {
             <Link
               key={item.id}
               href={watchHref(item)}
-              className="group flex w-[300px] shrink-0 snap-start gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.025] p-2.5 transition hover:border-accent/25 hover:bg-white/[0.045]"
+              className="glass group flex w-[300px] shrink-0 snap-start gap-3 rounded-2xl p-2.5 transition hover:border-white/25 hover:bg-white/[0.06]"
             >
               <div className="relative aspect-video w-[132px] shrink-0 overflow-hidden rounded-xl">
                 <Poster
@@ -48,7 +48,7 @@ export function ContinueWatching({ items }: { items: HistoryEntry[] }) {
                   sizes="132px"
                 />
                 <span className="absolute inset-0 grid place-items-center bg-black/20 opacity-0 transition group-hover:opacity-100">
-                  <span className="grid size-9 place-items-center rounded-full bg-accent text-ink">
+                  <span className="grid size-9 place-items-center rounded-full bg-white text-ink">
                     <Play className="ml-0.5 size-4 fill-current" />
                   </span>
                 </span>

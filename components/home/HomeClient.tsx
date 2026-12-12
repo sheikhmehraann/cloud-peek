@@ -65,7 +65,7 @@ export function HomeClient() {
         <button
           type="button"
           onClick={() => void load()}
-          className="mt-6 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-ink transition hover:bg-accent-soft"
+          className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-ink transition hover:bg-white/90"
         >
           <RefreshCw className="size-4" />
           Try again
@@ -88,11 +88,15 @@ export function HomeClient() {
 
   return (
     <div className="pb-4">
-      {data.featured && <FeaturedHero featured={data.featured} />}
+      {data.featured && (
+        <div className="-mt-[78px]">
+          <FeaturedHero featured={data.featured} />
+        </div>
+      )}
 
       {errors.length > 0 && showWarnings && (
         <div className="mx-auto mt-6 w-full max-w-[1500px] px-4 sm:px-6 lg:px-10">
-          <div className="flex items-start gap-3 rounded-2xl border border-amber-400/15 bg-amber-400/[0.06] px-4 py-3 text-xs text-amber-100/80">
+          <div className="flex items-start gap-3 rounded-2xl border border-amber-300/20 bg-amber-300/[0.07] px-4 py-3 text-xs text-amber-50/85 backdrop-blur-xl">
             <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-300" />
             <div className="flex-1">
               <p className="font-medium text-amber-200">Some providers did not respond</p>
@@ -130,16 +134,16 @@ export function HomeClient() {
         )}
       </div>
 
-      <div className="mx-auto mt-14 flex max-w-[1500px] flex-wrap items-center justify-between gap-3 border-t border-white/[0.05] px-4 pt-6 text-xs text-mist/50 sm:px-6 lg:px-10">
+      <div className="mx-auto mt-14 flex max-w-[1500px] flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] px-4 pt-6 text-xs text-mist/50 sm:px-6 lg:px-10">
         <p>
-          Streaming public-domain and openly licensed media from Internet Archive, Wikimedia
-          Commons, NASA and TED. Cloud Peek hosts no video files.
+          Worldwide catalogue and streams through installed addons. Cloud Peek hosts no video
+          files and streams every title through its signed proxy.
         </p>
         <button
           type="button"
           onClick={() => void load()}
           disabled={loading}
-          className="flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 transition hover:border-accent/30 hover:text-white disabled:opacity-50"
+          className="glass-soft flex items-center gap-1.5 rounded-full px-3.5 py-1.5 transition hover:border-white/25 hover:text-white disabled:opacity-50"
         >
           <RefreshCw className={`size-3 ${loading ? "spinner" : ""}`} />
           Refresh

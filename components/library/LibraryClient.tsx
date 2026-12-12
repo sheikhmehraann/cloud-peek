@@ -171,7 +171,7 @@ export function LibraryClient() {
         <button
           type="button"
           onClick={() => void load()}
-          className="mt-6 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-ink"
+          className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#0a0b0f] transition hover:bg-white/90"
         >
           <RefreshCw className="size-4" />
           Retry
@@ -185,16 +185,16 @@ export function LibraryClient() {
   const empty = data.history.length === 0 && data.favorites.length === 0;
 
   return (
-    <div className="mx-auto w-full max-w-[1500px] px-4 pb-20 pt-10 sm:px-6 lg:px-10">
-      <div className="flex flex-col gap-5 border-b border-white/[0.06] pb-6 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mx-auto w-full max-w-[1500px] px-4 pb-24 pt-8 sm:px-6 lg:px-10">
+      <div className="flex flex-col gap-5 pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-accent/80">
+          <p className="text-[0.66rem] font-semibold uppercase tracking-[0.24em] text-white/40">
             Your space
           </p>
-          <h1 className="mt-2 font-display text-4xl font-semibold tracking-[-0.03em] text-white">
+          <h1 className="mt-2 font-display text-4xl font-semibold tracking-[-0.035em] text-white sm:text-5xl">
             Library
           </h1>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-mist">
+          <p className="mt-3 max-w-xl text-sm leading-6 text-mist">
             Watch history and favourites are stored in this deployment and tied to an anonymous
             browser cookie. No account, no email.
           </p>
@@ -203,14 +203,14 @@ export function LibraryClient() {
           <button
             type="button"
             onClick={() => void load()}
-            className="grid size-9 place-items-center rounded-full border border-white/10 text-mist transition hover:text-white"
+            className="glass grid size-10 place-items-center rounded-full text-mist transition hover:text-white"
             aria-label="Refresh library"
           >
             <RefreshCw className={cn("size-4", loading && "spinner")} />
           </button>
           <Link
             href="/settings"
-            className="rounded-full border border-white/10 px-4 py-2 text-xs font-medium text-white/80 transition hover:border-accent/30 hover:text-white"
+            className="glass rounded-full px-4 py-2.5 text-xs font-medium text-white/80 transition hover:border-white/25 hover:text-white"
           >
             Local profile
           </Link>
@@ -224,13 +224,13 @@ export function LibraryClient() {
       )}
 
       <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.02] p-1">
+        <div className="glass-soft flex items-center gap-1 rounded-full p-1">
           <button
             type="button"
             onClick={() => setTab("history")}
             className={cn(
               "flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition",
-              tab === "history" ? "bg-white/[0.09] text-white" : "text-mist hover:text-white",
+              tab === "history" ? "bg-white text-[#0a0b0f]" : "text-mist hover:text-white",
             )}
           >
             <History className="size-3.5" />
@@ -244,7 +244,7 @@ export function LibraryClient() {
             onClick={() => setTab("favorites")}
             className={cn(
               "flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition",
-              tab === "favorites" ? "bg-white/[0.09] text-white" : "text-mist hover:text-white",
+              tab === "favorites" ? "bg-white text-[#0a0b0f]" : "text-mist hover:text-white",
             )}
           >
             <Heart className="size-3.5" />
@@ -283,7 +283,7 @@ export function LibraryClient() {
           </p>
           <Link
             href="/"
-            className="mt-6 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-ink"
+            className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#0a0b0f] transition hover:bg-white/90"
           >
             <Play className="size-4 fill-current" />
             Browse films

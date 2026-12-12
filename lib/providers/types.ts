@@ -25,6 +25,7 @@ export interface MediaSummary {
   year?: number | null;
   poster?: string | null;
   description?: string | null;
+  rating?: number | null;
 }
 
 export interface Episode {
@@ -137,6 +138,7 @@ export interface PublicSummary {
   type: MediaType;
   year?: number | null;
   poster?: string | null;
+  rating?: number | null;
 }
 
 export interface PublicShelf {

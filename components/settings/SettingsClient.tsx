@@ -171,7 +171,8 @@ export function SettingsClient() {
     }
   }
 
-  if (loading && !settings) {    return (
+  if (loading && !settings) {
+    return (
       <div className="mx-auto w-full max-w-[1100px] px-4 py-12 sm:px-6 lg:px-10">
         <div className="skeleton h-10 w-52 rounded-xl" />
         <div className="mt-8 grid gap-3 md:grid-cols-2">
@@ -184,29 +185,29 @@ export function SettingsClient() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1100px] px-4 pb-20 pt-10 sm:px-6 lg:px-10">
-      <div className="border-b border-white/[0.06] pb-7">
-        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-accent/80">
+    <div className="mx-auto w-full max-w-[1100px] px-4 pb-24 pt-8 sm:px-6 lg:px-10">
+      <div className="pb-7">
+        <p className="text-[0.66rem] font-semibold uppercase tracking-[0.24em] text-white/40">
           Under the hood
         </p>
-        <h1 className="mt-2 font-display text-4xl font-semibold tracking-[-0.03em] text-white">
+        <h1 className="mt-2 font-display text-4xl font-semibold tracking-[-0.035em] text-white sm:text-5xl">
           Settings
         </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-mist">
-          Deployment details, local profile controls and links to the source. Cloud Peek does
-          not require an account; your profile lives in a first-party HttpOnly cookie.
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-mist">
+          Addons, deployment details, local profile controls and links to the source. Cloud Peek
+          does not require an account; your profile lives in a first-party HttpOnly cookie.
         </p>
       </div>
 
       {error && (
-        <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-red-500/20 bg-red-500/[0.06] px-4 py-3 text-xs text-red-200">
+        <div className="glass mt-5 flex items-start gap-2.5 rounded-2xl border-red-400/20 px-4 py-3 text-xs text-red-200">
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
           {error}
         </div>
       )}
 
-      <div className="mt-8 grid gap-3 md:grid-cols-2">
-        <section className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5">
+      <div className="mt-2 grid gap-3 md:grid-cols-2">
+        <section className="glass rounded-2xl p-5">
           <div className="flex items-center gap-2">
             <Server className="size-4 text-accent" />
             <h2 className="font-display text-sm font-semibold text-white">Deployment</h2>
@@ -237,7 +238,7 @@ export function SettingsClient() {
           </dl>
         </section>
 
-        <section className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5">
+        <section className="glass rounded-2xl p-5">
           <div className="flex items-center gap-2">
             <Activity className="size-4 text-accent" />
             <h2 className="font-display text-sm font-semibold text-white">Health</h2>
@@ -293,7 +294,7 @@ export function SettingsClient() {
           </button>
         </section>
 
-        <section className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5">
+        <section className="glass rounded-2xl p-5">
           <div className="flex items-center gap-2">
             <Database className="size-4 text-accent" />
             <h2 className="font-display text-sm font-semibold text-white">Content &amp; plugins</h2>
@@ -328,7 +329,7 @@ export function SettingsClient() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5">
+        <section className="glass rounded-2xl p-5">
           <div className="flex items-center gap-2">
             <UserRound className="size-4 text-accent" />
             <h2 className="font-display text-sm font-semibold text-white">Local profile</h2>
@@ -350,7 +351,7 @@ export function SettingsClient() {
         </section>
       </div>
 
-      <section className="mt-8 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5">
+      <section className="glass mt-8 rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Layers className="size-4 text-accent" />
@@ -382,7 +383,7 @@ export function SettingsClient() {
           <button
             type="submit"
             disabled={addonBusy === "install" || !addonUrl.trim()}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-ink transition hover:bg-accent disabled:opacity-50"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-ink transition hover:bg-white/90 disabled:opacity-50"
           >
             {addonBusy === "install" ? (
               <LoaderCircle className="size-3.5 spinner" />
@@ -423,7 +424,7 @@ export function SettingsClient() {
           {(addons?.addons ?? []).map((addon) => (
             <div
               key={addon.id}
-              className="flex flex-col gap-3 rounded-xl border border-white/[0.06] bg-ink/40 p-3.5 sm:flex-row sm:items-center"
+              className="glass-soft flex flex-col gap-3 rounded-xl p-3.5 sm:flex-row sm:items-center"
             >
               <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-white/[0.08] bg-white/[0.03]">
                 {addon.logo ? (
@@ -496,14 +497,14 @@ export function SettingsClient() {
             </div>
           ))}
           {addons && addons.addons.length === 0 && (
-            <p className="rounded-xl border border-white/[0.06] p-5 text-center text-xs text-mist/55">
+            <p className="glass-soft rounded-xl p-5 text-center text-xs text-mist/55">
               No addons installed. Add Cinemeta to restore the worldwide catalogue.
             </p>
           )}
         </div>
       </section>
 
-      <section className="mt-8 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5">
+      <section className="glass mt-8 rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="grid size-9 place-items-center rounded-xl border border-white/10 bg-ink text-white">

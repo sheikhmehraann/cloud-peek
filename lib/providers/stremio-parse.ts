@@ -73,6 +73,7 @@ export interface MetaLike {
   background?: string | null;
   description?: string | null;
   releaseInfo?: string | null;
+  imdbRating?: string | number | null;
 }
 
 export function upgradePoster(url: string | null | undefined): string | null {
@@ -85,6 +86,7 @@ export function upgradePoster(url: string | null | undefined): string | null {
 export function summaryFromMeta(meta: MetaLike, fallback: MediaType): MediaSummary {
   const kind: MediaType = meta.type === "series" || meta.type === "movie" ? meta.type : fallback;
   const imdb = imdbId(meta.id) ?? meta.id;
+  const ratingRaw = Number(String(meta.imdbRating ?? "").replace(/[^\d.]/g, ""));
   return {
     itemId: encodeStremioItem(kind, imdb),
     title: cleanTitle(meta.name) || "Untitled",
@@ -92,6 +94,7 @@ export function summaryFromMeta(meta: MetaLike, fallback: MediaType): MediaSumma
     year: parseYear(meta.releaseInfo) ?? null,
     poster: upgradePoster(meta.poster ?? meta.background),
     description: meta.description ? meta.description.slice(0, 600) : null,
+    rating: Number.isFinite(ratingRaw) && ratingRaw > 0 ? ratingRaw : null,
   };
 }
 
@@ -155,6 +158,7 @@ export interface TorrentCandidate {
   quality: string;
   seeds: number;
   size: string;
+  sizeBytes: number;
   source: string;
   languages: string;
 }
@@ -164,7 +168,7 @@ export function qualityOf(text: string): string {
   if (/\b1080p\b/i.test(text)) return "1080p";
   if (/\b720p\b/i.test(text)) return "720p";
   if (/\b480p\b/i.test(text)) return "480p";
-  if (/\bcam\b/i.test(text)) return "CAM";
+  if (/\b(?:hd-?)?cam\b/i.test(text)) return "CAM";
   return "Auto";
 }
 
@@ -176,6 +180,64 @@ function seedsOf(text: string): number {
 function sizeOf(text: string): string {
   const match = /💾\s*([\d.]+\s*[KMGT]B)/i.exec(text);
   return match ? match[1] : "";
+}
+
+function sizeBytesOf(text: string): number {
+  const match = /💾\s*([\d.]+)\s*([KMGT])B/i.exec(text);
+  if (!match) return 0;
+  const units: Record<string, number> = { K: 1e3, M: 1e6, G: 1e9, T: 1e12 };
+  const multiplier = units[match[2].toUpperCase()];
+  return multiplier ? Number(match[1]) * multiplier : 0;
+}
+
+/**
+ * Streaming score: healthy, browser-friendly releases that can be downloaded
+ * faster than they play rank first. A 20 GB remux is unwatchable on a home
+ * connection even with many seeds, so size is penalised against the bitrate
+ * the target quality actually needs.
+ */
+function streamScore(candidate: TorrentCandidate): number {
+  const filename = candidate.filename;
+  const mp4 = MP4_RE.test(filename);
+  const hevc = H265_RE.test(filename);
+
+  const qualityBonus: Record<string, number> = {
+    "4K": 2.4,
+    "1080p": 3,
+    "720p": 2.6,
+    "480p": 1.4,
+    CAM: -3,
+    Auto: 1.6,
+  };
+  const idealGb: Record<string, number> = {
+    "4K": 7,
+    "1080p": 2.2,
+    "720p": 1,
+    "480p": 0.45,
+    CAM: 0.8,
+    Auto: 1.5,
+  };
+
+  let score = qualityBonus[candidate.quality] ?? 1.4;
+  score += mp4 ? 2.2 : -0.4;
+  score += hevc ? -1.4 : 0.8;
+  score += Math.min(candidate.seeds, 1200) / 220;
+  if (candidate.quality === "CAM") score -= 2.5;
+  if (candidate.seeds < 3) score -= 2.4;
+  else if (candidate.seeds < 10) score -= 0.8;
+
+  const sizeGb = candidate.sizeBytes / 1e9;
+  const ideal = idealGb[candidate.quality] ?? 1.5;
+  if (sizeGb <= 0) {
+    score -= 0.6;
+  } else {
+    const ratio = sizeGb / ideal;
+    if (ratio > 1.15) score -= Math.min(4.5, Math.log2(ratio) * 1.35);
+    else if (ratio < 0.35) score -= 0.9;
+  }
+
+  if (/web[- ]?dl|webrip/i.test(filename)) score += 0.25;
+  return score;
 }
 
 function sourceOf(text: string): string {
@@ -230,6 +292,7 @@ export function torrentSources(streams: AddonStreamLike[]): StreamSource[] {
       quality: qualityOf(haystack),
       seeds: seedsOf(title),
       size: sizeOf(title),
+      sizeBytes: sizeBytesOf(title),
       source: sourceOf(title),
       languages: languagesOf(title),
     };
@@ -238,15 +301,7 @@ export function torrentSources(streams: AddonStreamLike[]): StreamSource[] {
     candidates.push({ candidate, stream });
   }
 
-  candidates.sort((a, b) => {
-    const aMp4 = MP4_RE.test(a.candidate.filename) ? 2 : 0;
-    const bMp4 = MP4_RE.test(b.candidate.filename) ? 2 : 0;
-    const aHevc = H265_RE.test(a.candidate.filename) ? -1 : 0;
-    const bHevc = H265_RE.test(b.candidate.filename) ? -1 : 0;
-    const scoreA = aMp4 + aHevc + Math.min(a.candidate.seeds, 500) / 1000;
-    const scoreB = bMp4 + bHevc + Math.min(b.candidate.seeds, 500) / 1000;
-    return scoreB - scoreA;
-  });
+  candidates.sort((a, b) => streamScore(b.candidate) - streamScore(a.candidate));
 
   const sources: StreamSource[] = [];
   for (const { candidate, stream } of candidates) {

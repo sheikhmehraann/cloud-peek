@@ -247,7 +247,7 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
           <button
             type="button"
             onClick={() => void load()}
-            className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-ink transition hover:bg-accent-soft"
+            className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#0a0b0f] transition hover:bg-white/90"
           >
             <RefreshCw className="size-4" />
             Try again
@@ -280,7 +280,7 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
           Back
         </Link>
         <div className="flex items-center gap-2">
-          <span className="hidden rounded-full border border-white/[0.08] px-2.5 py-1 text-[0.65rem] uppercase tracking-[0.16em] text-mist/60 sm:inline">
+          <span className="glass-soft hidden rounded-full px-2.5 py-1 text-[0.65rem] uppercase tracking-[0.16em] text-mist/75 sm:inline">
             {media.provider.name}
           </span>
           <button
@@ -307,10 +307,11 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-black shadow-2xl shadow-black/50">
+      <div className="glass overflow-hidden rounded-[1.6rem] p-1.5 shadow-2xl shadow-black/60 sm:p-2">
+        <div className="overflow-hidden rounded-[1.2rem] bg-black ring-1 ring-white/[0.04]">
         <VideoPlayer
           key={`${media.key}-${data.episode?.season ?? 0}-${data.episode?.number ?? 0}-${data.sources.map((source) => source.id).join("-")}`}
-          sources={data.sources}
+          sources={data.sources.slice(0, 48)}
           subtitles={data.subtitles}
           poster={media.backdrop ?? media.poster}
           title={data.episode ? `${media.title} — ${currentEpisodeLabel(data)}` : media.title}
@@ -325,19 +326,20 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
           onEnded={onEnded}
           onNext={goToNextEpisode}
         />
+        </div>
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 px-1 text-xs text-mist/55">
         <span className="flex items-center gap-1.5">
           <span className="size-1.5 rounded-full bg-accent" />
-          {data.sources.length} source{data.sources.length === 1 ? "" : "s"}
+          {data.sources.length} source{data.sources.length === 1 ? "" : "s"} ranked for smooth playback
         </span>
         <span>Streamed through Cloud Peek's signed proxy</span>
         <span className="hidden sm:inline">Space play · ←/→ seek · C subtitles · F fullscreen</span>
       </div>
 
       {hasSeasons && season && (
-        <section className="mt-10">
+        <section className="glass mt-10 rounded-2xl p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-xl font-semibold text-white">Episodes</h2>
@@ -355,7 +357,7 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
                     data.media.seasons?.find((entry) => entry.number === nextSeason)?.episodes[0];
                   if (target) goToEpisode(nextSeason, target.number);
                 }}
-                className="appearance-none rounded-full border border-white/10 bg-panel py-2 pl-4 pr-9 text-xs font-medium text-white outline-none transition focus:border-accent/40"
+                className="glass-soft appearance-none rounded-full py-2 pl-4 pr-9 text-xs font-medium text-white outline-none transition focus:border-white/30"
                 aria-label="Choose season"
               >
                 {data.media.seasons?.map((entry) => (
@@ -380,8 +382,8 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
                   className={cn(
                     "group flex items-center gap-3 rounded-xl border p-2.5 text-left transition",
                     active
-                      ? "border-accent/30 bg-accent/[0.07]"
-                      : "border-white/[0.06] bg-white/[0.02] hover:border-white/15 hover:bg-white/[0.04]",
+                      ? "border-white/25 bg-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+                      : "glass-soft border-transparent hover:border-white/15",
                   )}
                 >
                   <span className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-lg">
@@ -425,7 +427,7 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
       )}
 
       {data.nextEpisode && (
-        <section className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.02] px-5 py-4">
+        <section className="glass mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl px-5 py-4">
           <div>
             <p className="text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-accent/75">
               Up next
@@ -437,7 +439,7 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
           <button
             type="button"
             onClick={goToNextEpisode}
-            className="inline-flex items-center gap-2 rounded-full border border-white/12 px-4 py-2 text-xs font-medium text-white transition hover:border-accent/35 hover:text-accent"
+            className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#0a0b0f] transition hover:bg-white/90"
           >
             <Play className="size-3.5 fill-current" />
             Play next episode
@@ -447,12 +449,12 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
 
       <section id="details" className="mt-12 grid gap-8 md:grid-cols-[220px_1fr] lg:gap-12">
         <div className="mx-auto w-40 md:mx-0 md:w-full">
-          <div className="relative aspect-[2/3] overflow-hidden rounded-2xl border border-white/[0.08]">
+          <div className="relative aspect-[2/3] overflow-hidden rounded-2xl border border-white/[0.1] shadow-[0_24px_60px_-30px_rgba(0,0,0,0.9)]">
             <Poster src={media.poster} title={media.title} className="absolute inset-0" eager />
           </div>
         </div>
         <div className="min-w-0">
-          <p className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-accent/75">
+          <p className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-white/45">
             {media.type === "series" ? "Series" : "Feature film"}
           </p>
           <h1 className="mt-2 text-balance font-display text-3xl font-semibold tracking-[-0.025em] text-white sm:text-4xl">

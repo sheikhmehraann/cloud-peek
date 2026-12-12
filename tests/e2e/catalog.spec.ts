@@ -54,7 +54,7 @@ test.describe("catalogue and playback", () => {
       page.getByRole("heading", { level: 1, name: "His Girl Friday" }),
     ).toBeVisible({ timeout: 90_000 });
     await expect(page.locator("video").first()).toBeVisible();
-    await expect(page.getByText(/source(s)?$/i).first()).toBeVisible();
+    await expect(page.getByText(/ranked for smooth playback/i).first()).toBeVisible();
 
     const playbackResponse = await page.request.get(
       `/api/streams?key=${encodeURIComponent(item.key)}`,

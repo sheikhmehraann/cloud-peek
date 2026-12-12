@@ -335,13 +335,24 @@ export async function getPlayback(
     throw new ProviderError(error instanceof Error ? error.message : "No streams were found");
   }
 
-  let firstTorrentTarget: string | null = null;
+  const warmTargets: Array<ReturnType<typeof decodeTorrentTarget>> = [];
+  const warmHashes = new Set<string>();
   const sources: SignedStream[] = streams.sources
     .map((source): SignedStream | null => {
       const kind = source.kind === "torrent" ? "torrent" : "http";
       if (kind === "torrent") {
         if (!source.url || source.url.length > 3800) return null;
-        if (!firstTorrentTarget) firstTorrentTarget = source.url;
+        if (warmTargets.length < 2) {
+          try {
+            const target = decodeTorrentTarget(source.url);
+            if (!warmHashes.has(target.infoHash)) {
+              warmHashes.add(target.infoHash);
+              warmTargets.push(target);
+            }
+          } catch {
+            // Ignore malformed targets; signing fails below if it matters.
+          }
+        }
         const token = signMediaToken(source.url, "torrent", "stream", 4 * 60 * 60);
         return {
           id: source.id,
@@ -370,11 +381,11 @@ export async function getPlayback(
     })
     .filter((source): source is SignedStream => source !== null);
 
-  // Warm the most relevant torrent while the page renders, so pressing play
-  // does not pay the full metadata + piece-discovery cost.
-  if (firstTorrentTarget) {
+  // Warm the two most relevant torrents while the page renders so the first
+  // play is fast, and so an automatic failover lands on an already-warm swarm.
+  for (const target of warmTargets) {
     try {
-      prewarmTorrent(decodeTorrentTarget(firstTorrentTarget));
+      prewarmTorrent(target);
     } catch {
       // Prewarming is best-effort.
     }
