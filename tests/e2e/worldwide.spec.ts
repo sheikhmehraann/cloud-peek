@@ -69,4 +69,28 @@ test.describe("worldwide addon catalogue", () => {
     await expect(page.getByText("Cinemeta").first()).toBeVisible();
     await expect(page.getByLabel("Addon manifest URL")).toBeVisible();
   });
+
+  test("playback defaults start Hindi, highest and subtitles off, and persist", async ({
+    page,
+  }) => {
+    await page.goto("/settings");
+    await expect(page.getByRole("heading", { name: "Playback defaults" })).toBeVisible();
+
+    const audio = page.getByLabel("Default audio language");
+    const subtitles = page.getByLabel("Default subtitle mode");
+    const quality = page.getByLabel("Default playback quality");
+    await expect(audio).toHaveValue("hi");
+    await expect(subtitles).toHaveValue("off");
+    await expect(quality).toHaveValue("highest");
+
+    await audio.selectOption("ta");
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem("cloud-peek.playback.v1")))
+      .toContain('"audioLanguage":"ta"');
+
+    await page.reload();
+    await expect(audio).toHaveValue("ta");
+    await expect(subtitles).toHaveValue("off");
+    await expect(quality).toHaveValue("highest");
+  });
 });

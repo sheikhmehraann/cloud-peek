@@ -2,7 +2,8 @@ import "server-only";
 import { TtlCache, cachedFetch } from "@/lib/cache";
 import { signMediaToken } from "@/lib/media/tokens";
 import { fetchJson } from "@/lib/http";
-import { prewarmVidlink } from "@/lib/providers/vidlink-cache";
+import { inspectVidlinkManifest, prewarmVidlink } from "@/lib/providers/vidlink-cache";
+import { isVidlinkCdn } from "@/lib/providers/vidlink-urls";
 
 const ENC_ENDPOINT = "https://enc-dec.app/api/enc-vidlink";
 const API_BASE = "https://vidlink.pro";
@@ -25,10 +26,14 @@ const encodedIdCache = new TtlCache<string, string>(30 * 60 * 1000, 800);
 const inflight = new Map<string, Promise<VidlinkPlayback | null>>();
 
 export interface VidlinkPlayback {
-  /** Signed same-origin MPD URL, ready to hand to the player. */
+  /** Signed same-origin MPD/M3U8 URL, ready to hand to the player. */
   url: string;
   /** Resolution the CDN ladder actually serves. */
   quality: string;
+  /** Adaptive container; HLS and DASH both come from the same edge. */
+  type: "dash" | "hls";
+  /** Audio languages the manifest advertises, as ISO tags (`hin`, `eng`). */
+  audioLanguages: string[];
   /** Upstream caption tracks, when present. */
   captions: Array<{ label: string; url: string; language: string; format: "srt" | "vtt" }>;
 }
@@ -40,6 +45,9 @@ interface VidlinkApiResponse {
     deliveryType?: string;
     playlist?: string | null;
     playlistHeaders?: Record<string, string> | null;
+    playbackMetadata?: {
+      resolutions?: string[] | null;
+    } | null;
     captions?: Array<{
       label?: string;
       url?: string;
@@ -62,10 +70,39 @@ async function encryptedId(tmdbId: string): Promise<string | null> {
   });
 }
 
-/** The CDN encodes the rendition in the path (`/low/480p/<id>/v1/<file>/`). */
+/** The CDN encodes the rendition in the path (`/low/480p/<id>/` or `_0_0_480_h265_`). */
 function qualityFromPlaylist(playlist: string): string {
-  const match = /\/(\d{3,4})p\//.exec(new URL(playlist).pathname);
-  return match ? `${match[1]}p` : "Auto";
+  try {
+    const path = new URL(playlist).pathname;
+    const match =
+      /\/(\d{3,4})p\//.exec(path) ??
+      /[-_](\d{3,4})p?[-_]/i.exec(path) ??
+      /[-_](\d{3,4})_/.exec(path);
+    return match ? `${match[1]}p` : "Auto";
+  } catch {
+    return "Auto";
+  }
+}
+
+function advertisedHeight(resolutions: string[] | null | undefined): number | null {
+  const heights = (resolutions ?? [])
+    .map((value) => Number(String(value).replace(/[^\d]/g, "")))
+    .filter((value) => Number.isFinite(value) && value > 0);
+  return heights.length ? Math.max(...heights) : null;
+}
+
+async function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 async function fetchPlayback(
@@ -100,14 +137,31 @@ async function fetchPlayback(
 
   const playlist = stream.playlist?.trim();
   const cookie = stream.playlistHeaders?.Cookie ?? stream.playlistHeaders?.cookie ?? "";
-  if (!playlist || !cookie || !/\.mpd(?:\?|$)/i.test(playlist)) return null;
+  if (!playlist || !cookie) return null;
 
-  let quality = "Auto";
   try {
-    quality = qualityFromPlaylist(playlist);
+    const url = new URL(playlist);
+    if (url.protocol !== "https:" || !isVidlinkCdn(url.hostname)) return null;
   } catch {
     return null;
   }
+
+  const hls = /\.m3u8(?:$|\?)/i.test(playlist) || /hls/i.test(stream.deliveryType ?? stream.type ?? "");
+  const sourceType: "dash" | "hls" = hls ? "hls" : "dash";
+
+  // The manifest is needed by the player anyway. Reading it here gives the
+  // source a real resolution and its audio languages, and prewarms the first
+  // chunks while the viewer is still on the details panel. A cold edge can
+  // take eight seconds to answer, and the watch page must not wait that long:
+  // the wait stays short, the path still carries the rendition, and the player
+  // reads the authoritative track list from the manifest it loads anyway.
+  const originHeaders = { ...PLAYER_HEADERS, ...(stream.playlistHeaders ?? {}) };
+  const inspection = inspectVidlinkManifest(playlist, originHeaders);
+  prewarmVidlink(playlist, originHeaders, inspection);
+  const info = await within(inspection, 3_500);
+
+  const height = info?.maxHeight ?? advertisedHeight(stream.playbackMetadata?.resolutions);
+  const quality = height ? `${height}p` : qualityFromPlaylist(playlist);
 
   const captions = (stream.captions ?? [])
     .map((caption) => ({
@@ -118,11 +172,6 @@ async function fetchPlayback(
     }))
     .filter((caption) => /^https?:\/\//i.test(caption.url));
 
-  // The edge is slow on a cold title. Warm the manifest and the opening chunks
-  // while the viewer is still reading the page, so pressing play starts on a
-  // warm cache instead of a fifteen-second first segment.
-  prewarmVidlink(playlist, { ...PLAYER_HEADERS, cookie });
-
   return {
     // The CDN signs both the manifest and every segment with the Edge-Cache
     // cookie, so the proxy has to replay it; it travels inside the signed token
@@ -131,6 +180,8 @@ async function fetchPlayback(
       signMediaToken(playlist, "vidlink", "stream", 4 * 60 * 60, [], { cookie }),
     )}`,
     quality,
+    type: sourceType,
+    audioLanguages: info?.audioLanguages ?? [],
     captions,
   };
 }

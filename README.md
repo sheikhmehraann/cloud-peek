@@ -27,13 +27,19 @@ live GCP project — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the guarde
   releases are remuxed to fragmented MP4 on the fly: video is copied untouched and audio is
   converted to AAC, so Chromium and Safari can play them. The torrent engine caches pieces in the
   OS cache directory (`%LOCALAPPDATA%\CloudPeek\torrents` on Windows) and also plays HLS, DASH and
-  direct addon streams. When a title has a TMDB match, Vidlink supplies a direct 480p HEVC DASH
-  stream and is ranked first: its manifest and segments are proxied with the CDN cookie the
-  browser cannot send, held in an in-memory segment cache and prefetched ahead of the playhead.
-- **Buffering protection** — sources are ranked by measured health, not by resolution or seed
-  count. Anything already proven to deliver bytes starts ahead of unmeasured torrents, a torrent
-  outranks an HTTP source only after it measures 1.5 MB/s, and swarms that never produce a first
-  chunk are flagged dead, kept for manual retry and skipped by the automatic failover. The watch
+  direct addon streams. When a title has a TMDB match, Vidlink supplies an adaptive DASH or HLS
+  manifest (480p to 1080p, Hindi and English audio tracks where the CDN publishes them); its
+  manifest and segments are proxied with the CDN cookie the browser cannot send, held in an
+  in-memory segment cache and prefetched six segments ahead of the playhead.
+- **Playback defaults** — Hindi audio, the highest available resolution and subtitles off, stored
+  per browser under `cloud-peek.playback.v1`. The Settings page edits the same values; the player
+  writes back whenever a language, resolution or subtitle is picked, so the next title opens the
+  same way. A release without a Hindi track keeps its own audio and lists every track the manifest
+  carries, and subtitles stay off until one is chosen.
+- **Buffering protection** — the player sorts the resolved releases itself: direct HTTP streams
+  first, then health-measured torrents, slow swarms, unmeasured swarms and dead torrents last, with
+  the chosen language and resolution ordering each band. A release that never produces a first
+  chunk is flagged dead, kept for manual retry and skipped by the automatic failover. The watch
   page pre-warms the top source, torrent Range responses are capped at 8 MB and the next 8 MB is
   fetched only after the current chunk completes, the torrent proxy answers 504 within 9–12
   seconds instead of hanging on an empty swarm, and the player fails over after 15–25 seconds
@@ -67,8 +73,8 @@ live GCP project — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the guarde
 - **Playback** — signed media proxy with Range support, HLS playlist rewriting, DASH manifest and
   segment rewriting, SSRF protection, provider host allowlists and SRT→WebVTT subtitle conversion.
 - **Player** — custom React player built on `<video>` + `hls.js` + `dash.js`, keyboard shortcuts,
-  quality and source selection, subtitle tracks, resume prompt, autoplay-next episode, fullscreen
-  and Picture-in-Picture.
+  audio-language, resolution and source selection, subtitle tracks, resume prompt, autoplay-next
+  episode, fullscreen and Picture-in-Picture.
 - **Library** — anonymous profile cookie with watch history, continue watching, favourites,
   progress restore, per-entry removal and profile reset.
 - **Admin controls** — enable/disable providers, install/uninstall plugins, sync and add

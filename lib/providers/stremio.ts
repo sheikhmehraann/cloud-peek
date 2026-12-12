@@ -466,10 +466,14 @@ function attachVidlink(
     ]),
     url: vidlink.url,
     quality: vidlink.quality,
-    label: `Vidlink · ${vidlink.quality} · HTTP`,
-    type: vidlink.url.includes("/api/vidlink") ? "dash" : "mp4",
+    label: `Vidlink · ${vidlink.quality} · ${vidlink.type.toUpperCase()}`,
+    type: vidlink.type,
     kind: "http",
-    note: "Direct HTTP stream",
+    note:
+      vidlink.audioLanguages.length > 0
+        ? `Adaptive ${vidlink.type.toUpperCase()} · ${vidlink.audioLanguages.join(", ")} audio`
+        : `Adaptive ${vidlink.type.toUpperCase()} stream`,
+    languages: vidlink.audioLanguages.join(","),
   };
 
   const seen = new Set(base.subtitles.map((subtitle) => subtitle.url));

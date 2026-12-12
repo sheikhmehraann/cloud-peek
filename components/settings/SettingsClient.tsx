@@ -8,6 +8,7 @@ import {
   Database,
   Code2,
   Globe2,
+  Languages,
   Layers,
   LoaderCircle,
   PackageCheck,
@@ -22,6 +23,11 @@ import {
 import { api, ApiError } from "@/lib/client/api";
 import type { AddonsData, AppSettingsData, HealthData } from "@/lib/client/types";
 import { useAdminToken } from "@/lib/client/useAdminToken";
+import { usePlaybackPreferences } from "@/lib/client/usePlaybackPreferences";
+import {
+  PLAYBACK_LANGUAGE_OPTIONS,
+  PLAYBACK_QUALITY_OPTIONS,
+} from "@/lib/playback/preferences";
 import { useToast } from "@/components/ui/ToastProvider";
 import { REPO_URL } from "@/lib/constants";
 import { cn } from "@/lib/cn";
@@ -29,6 +35,7 @@ import { cn } from "@/lib/cn";
 export function SettingsClient() {
   const { toast } = useToast();
   const { token } = useAdminToken();
+  const { preferences: playback, update: updatePlayback } = usePlaybackPreferences();
   const [settings, setSettings] = useState<AppSettingsData | null>(null);
   const [health, setHealth] = useState<HealthData | null>(null);
   const [addons, setAddons] = useState<AddonsData | null>(null);
@@ -326,6 +333,94 @@ export function SettingsClient() {
               Search catalogue
             </Link>
           </div>
+        </section>
+
+        <section className="rounded-xl border border-white/[0.08] bg-[#0e0c09] p-5">
+          <div className="flex items-center gap-2">
+            <Languages className="size-4 text-accent" />
+            <h2 className="font-display text-sm font-semibold text-white">Playback defaults</h2>
+          </div>
+          <p className="mt-3 text-xs leading-6 text-mist/65">
+            Hindi audio, the highest available quality and subtitles off are the defaults. These
+            choices are stored in this browser and apply the next time a title opens.
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className="mono text-[0.55rem] uppercase tracking-[0.14em] text-mist/55">
+                Audio language
+              </span>
+              <select
+                value={playback.audioLanguage}
+                onChange={(event) => updatePlayback({ audioLanguage: event.target.value })}
+                className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-ink/60 px-3 text-xs text-white outline-none transition focus:border-accent/35"
+                aria-label="Default audio language"
+              >
+                {PLAYBACK_LANGUAGE_OPTIONS.map((option) => (
+                  <option key={option.code} value={option.code}>
+                    {option.label} · {option.native}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mono text-[0.55rem] uppercase tracking-[0.14em] text-mist/55">
+                Subtitle language
+              </span>
+              <select
+                value={playback.subtitleLanguage}
+                onChange={(event) => updatePlayback({ subtitleLanguage: event.target.value })}
+                className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-ink/60 px-3 text-xs text-white outline-none transition focus:border-accent/35"
+                aria-label="Default subtitle language"
+              >
+                {PLAYBACK_LANGUAGE_OPTIONS.map((option) => (
+                  <option key={option.code} value={option.code}>
+                    {option.label} · {option.native}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mono text-[0.55rem] uppercase tracking-[0.14em] text-mist/55">
+                Subtitles
+              </span>
+              <select
+                value={playback.subtitles}
+                onChange={(event) =>
+                  updatePlayback({ subtitles: event.target.value === "auto" ? "auto" : "off" })
+                }
+                className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-ink/60 px-3 text-xs text-white outline-none transition focus:border-accent/35"
+                aria-label="Default subtitle mode"
+              >
+                <option value="off">Off</option>
+                <option value="auto">On · preferred language</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="mono text-[0.55rem] uppercase tracking-[0.14em] text-mist/55">
+                Quality
+              </span>
+              <select
+                value={playback.quality}
+                onChange={(event) =>
+                  updatePlayback({
+                    quality: event.target.value as typeof playback.quality,
+                  })
+                }
+                className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-ink/60 px-3 text-xs text-white outline-none transition focus:border-accent/35"
+                aria-label="Default playback quality"
+              >
+                {PLAYBACK_QUALITY_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label} · {option.note}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <p className="mt-3 text-[0.68rem] leading-5 text-mist/40">
+            A release without the preferred audio language keeps its original track; the player
+            lists every track the manifest carries.
+          </p>
         </section>
 
         <section className="rounded-xl border border-white/[0.08] bg-[#0e0c09] p-5">

@@ -1,4 +1,13 @@
 import "server-only";
+import {
+  hlsMediaPlaylistUrls,
+  hlsSegmentUrls,
+  isHlsMaster,
+  parseHlsAudioLanguages,
+  parseHlsMaxHeight,
+  parseMpdAudioLanguages,
+  parseMpdMaxHeight,
+} from "@/lib/providers/vidlink-urls";
 
 /**
  * Vidlink's edge serves a cold title slowly: the first manifest request can
@@ -31,6 +40,7 @@ interface SegmentListener {
 
 interface SegmentSession {
   contentType: string;
+  contentLength: number | null;
   chunks: Buffer[];
   done: boolean;
   listeners: Set<SegmentListener>;
@@ -45,8 +55,10 @@ const MAX_BYTES = 96 * 1024 * 1024;
 const SEGMENT_TTL_MS = 10 * 60 * 1000;
 const MANIFEST_TTL_MS = 60 * 1000;
 const FETCH_TIMEOUT_MS = 90_000;
-const PREFETCH_AHEAD = 3;
-const MAX_PREFETCHES = 6;
+const PREFETCH_AHEAD = 6;
+const HLS_PREFETCH_AHEAD = 3;
+const MAX_PREFETCHES = 10;
+const FETCH_ATTEMPTS = 3;
 
 const bodies = new Map<string, CachedBody>();
 const sessions = new Map<string, SegmentSession>();
@@ -137,6 +149,7 @@ function sessionFor(
 
   const session: SegmentSession = {
     contentType: "application/octet-stream",
+    contentLength: null,
     chunks: [],
     done: false,
     listeners: new Set(),
@@ -151,6 +164,40 @@ function sessionFor(
   return session;
 }
 
+async function delay(ms: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function upstream(
+  key: string,
+  headers: Record<string, string>,
+  signal: AbortSignal,
+): Promise<Response> {
+  let lastError: unknown = new Error("Segment request failed");
+  for (let attempt = 1; attempt <= FETCH_ATTEMPTS; attempt++) {
+    try {
+      const response = await fetch(key, {
+        method: "GET",
+        headers,
+        signal,
+        cache: "no-store",
+        redirect: "follow",
+      });
+      if (response.status >= 500 && attempt < FETCH_ATTEMPTS) {
+        await response.body?.cancel();
+        await delay(250 * attempt);
+        continue;
+      }
+      return response;
+    } catch (error) {
+      lastError = error;
+      if (signal.aborted || attempt === FETCH_ATTEMPTS) throw error;
+      await delay(250 * attempt);
+    }
+  }
+  throw lastError;
+}
+
 async function download(
   session: SegmentSession,
   key: string,
@@ -160,13 +207,7 @@ async function download(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const response = await fetch(key, {
-      method: "GET",
-      headers,
-      signal: controller.signal,
-      cache: "no-store",
-      redirect: "follow",
-    });
+    const response = await upstream(key, headers, controller.signal);
     if (!response.ok && response.status !== 206) {
       await response.body?.cancel();
       throw new Error(`Segment returned ${response.status}`);
@@ -174,6 +215,8 @@ async function download(
     if (!response.body) throw new Error("Segment was empty");
 
     session.contentType = response.headers.get("content-type") ?? "application/octet-stream";
+    const length = Number(response.headers.get("content-length"));
+    session.contentLength = Number.isFinite(length) && length > 0 ? length : null;
     session.resolveReady(session.contentType);
 
     const reader = response.body.getReader();
@@ -269,9 +312,9 @@ export async function openSegment(
   key: string,
   headers: Record<string, string>,
   ttlMs = SEGMENT_TTL_MS,
-): Promise<{ stream: ReadableStream<Uint8Array>; contentType: string } | null> {
+): Promise<{ stream: ReadableStream<Uint8Array>; contentType: string; contentLength: number | null } | null> {
   const hit = cachedBody(key);
-  if (hit) return { stream: bytesStream(hit.body), contentType: hit.contentType };
+  if (hit) return { stream: bytesStream(hit.body), contentType: hit.contentType, contentLength: hit.body.length };
 
   const session = sessionFor(key, headers, ttlMs);
   let contentType: string;
@@ -280,7 +323,7 @@ export async function openSegment(
   } catch {
     return null;
   }
-  return { stream: subscribe(session), contentType };
+  return { stream: subscribe(session), contentType, contentLength: session.contentLength };
 }
 
 /** Fetch in the background, bounded so read-ahead cannot starve playback. */
@@ -318,31 +361,108 @@ function fill(template: string, representation: string, number: number): string 
  * Warm the manifest, the init segments and the first few chunks of every
  * adaptation set. Called when the watch page resolves a Vidlink source, so the
  * cold path finishes while the viewer is still reading the synopsis.
+ *
+ * HLS has no segment template: the media playlist is the source of truth, so
+ * the first few `.ts` chunks are fetched from that list instead.
  */
 export function prewarmVidlink(
   playlist: string,
   headers: Record<string, string>,
+  inspection?: Promise<VidlinkManifestInfo | null>,
 ): void {
   void (async () => {
-    const manifest = await fetchBody(playlist, headers, MANIFEST_TTL_MS);
-    if (!manifest) return;
-    const xml = manifest.body.toString("utf8");
-    const sets = xml.match(/<AdaptationSet\b[\s\S]*?<\/AdaptationSet>/g) ?? [];
-    for (const set of sets) {
-      if (!/contentType="(?:video|audio)"/.test(set)) continue;
-      const representation = /<Representation\b[^>]*\bid="([^"]+)"/.exec(set)?.[1];
-      const init = /initialization="([^"]+)"/.exec(set)?.[1];
-      const media = /media="([^"]+)"/.exec(set)?.[1];
-      if (!representation || !media) continue;
-      const mediaUrl = absolute(media, playlist);
-      const initUrl = init ? absolute(init, playlist) : null;
-      if (initUrl) prefetchBody(fill(initUrl, representation, 1), headers);
-      if (!mediaUrl) continue;
-      for (let number = 1; number <= PREFETCH_AHEAD; number++) {
-        prefetchBody(fill(mediaUrl, representation, number), headers);
+    try {
+      const info = await (inspection ?? inspectVidlinkManifest(playlist, headers));
+      if (!info) return;
+
+      if (info.kind === "hls") {
+        for (const segment of info.segments.slice(0, HLS_PREFETCH_AHEAD)) {
+          prefetchBody(segment, headers);
+        }
+        return;
       }
+
+      const manifest = await fetchBody(playlist, headers, MANIFEST_TTL_MS);
+      if (!manifest) return;
+      const xml = manifest.body.toString("utf8");
+      const sets = xml.match(/<AdaptationSet\b[\s\S]*?<\/AdaptationSet>/g) ?? [];
+      for (const set of sets) {
+        if (!/contentType="(?:video|audio)"/.test(set)) continue;
+        const representation = /<Representation\b[^>]*\bid="([^"]+)"/.exec(set)?.[1];
+        const init = /initialization="([^"]+)"/.exec(set)?.[1];
+        const media = /media="([^"]+)"/.exec(set)?.[1];
+        if (!representation || !media) continue;
+        const mediaUrl = absolute(media, playlist);
+        const initUrl = init ? absolute(init, playlist) : null;
+        if (initUrl) prefetchBody(fill(initUrl, representation, 1), headers);
+        if (!mediaUrl) continue;
+        for (let number = 1; number <= PREFETCH_AHEAD; number++) {
+          prefetchBody(fill(mediaUrl, representation, number), headers);
+        }
+      }
+    } catch {
+      // A prewarm is an optimisation; the player still requests the same
+      // segments on demand if this fetch fails.
     }
   })();
+}
+
+export interface VidlinkManifestInfo {
+  kind: "dash" | "hls";
+  audioLanguages: string[];
+  /** Largest video rendition the manifest actually lists. */
+  maxHeight: number | null;
+  /** HLS master playlists point at a separate media playlist. */
+  mediaPlaylistUrl: string | null;
+  /** Absolute media segment URLs for HLS, in playback order. */
+  segments: string[];
+}
+
+/**
+ * Read the manifest once for language, quality and HLS segment data. The body
+ * is cached by `fetchBody`, so the prewarm and the player reuse this fetch.
+ */
+export async function inspectVidlinkManifest(
+  playlist: string,
+  headers: Record<string, string>,
+): Promise<VidlinkManifestInfo | null> {
+  const manifest = await fetchBody(playlist, headers, MANIFEST_TTL_MS);
+  if (!manifest) return null;
+  const text = manifest.body.toString("utf8");
+
+  if (/^#EXTM3U/m.test(text) || /\.m3u8(?:$|\?)/i.test(playlist)) {
+    let mediaUrl = playlist;
+    let mediaText = text;
+    if (isHlsMaster(text)) {
+      const child = hlsMediaPlaylistUrls(text, playlist)[0];
+      if (child) {
+        const childManifest = await fetchBody(child, headers, MANIFEST_TTL_MS);
+        if (childManifest) {
+          mediaUrl = child;
+          mediaText = childManifest.body.toString("utf8");
+        }
+      }
+    }
+    return {
+      kind: "hls",
+      audioLanguages: parseHlsAudioLanguages(text),
+      maxHeight: parseHlsMaxHeight(text) ?? parseHlsMaxHeight(mediaText),
+      mediaPlaylistUrl: mediaUrl === playlist ? null : mediaUrl,
+      segments: hlsSegmentUrls(mediaText, mediaUrl),
+    };
+  }
+
+  if (/<MPD\b/.test(text)) {
+    return {
+      kind: "dash",
+      audioLanguages: parseMpdAudioLanguages(text),
+      maxHeight: parseMpdMaxHeight(text),
+      mediaPlaylistUrl: null,
+      segments: [],
+    };
+  }
+
+  return null;
 }
 
 /** Number of bytes currently held, for diagnostics. */

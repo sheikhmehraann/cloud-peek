@@ -25,7 +25,8 @@ Coverage targets the security- and correctness-critical modules that do not need
 | `tests/unit/stremio.test.ts` | Addon manifest validation, torrent candidate parsing, release scoring, episode mapping |
 | `tests/unit/search-rank.test.ts` | Relevance ranking, duplicate collapsing and provider tie-breaks |
 | `tests/unit/mp4.test.ts` | MP4 `moov` atom detection, fast-start and non-fast-start layouts |
-| `tests/unit/vidlink.test.ts` | DASH `SegmentTemplate` substitution, manifest rewriting, placeholder rejection, CDN host matching |
+| `tests/unit/vidlink.test.ts` | DASH `SegmentTemplate` substitution, manifest rewriting, placeholder rejection, CDN host matching, HLS playlist/segment rewriting, master-playlist media listing, DASH/HLS language and height parsing |
+| `tests/unit/playback-preferences.test.ts` | Hindi/highest/off defaults, storage round-trip and junk rejection, language aliases and matching, source ordering with HTTP-first tiers and dead swarms last, audio/subtitle pickers, quality labels |
 | `tests/unit/stream-rank.test.ts` | Health tiers, HTTP vs measured torrent ordering, dead-swarm demotion, availability flags |
 | `tests/unit/home-snapshot.test.ts` | Home shell persistence, signature invalidation, stale-while-revalidate, failed-refresh fallback |
 
@@ -89,6 +90,7 @@ npx playwright show-report
 | `catalog.spec.ts` | Search UI + API, watch page, signed source URLs, HTTP 206 Range through the media proxy (W3C source, reachable from CI), favourite persistence |
 | `library.spec.ts` | History/continue/favourites rendering, percentage/remaining time, profile reset clears data |
 | `providers.spec.ts` | Official repository catalogue, web plugin install, plugin search/streams, provider page tabs, provider toggle restore, unsafe repository rejection |
+| `worldwide.spec.ts` | Worldwide search and stream resolution, addon manager, playback defaults starting Hindi/highest/off and surviving a reload |
 
 The suite is deliberately serial (`workers: 1`) because it shares one SQLite file and browser
 profile. It cleans up mutations it creates (favourites, provider enablement) where practical.

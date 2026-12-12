@@ -1,5 +1,5 @@
 ﻿import { verifyMediaToken, signMediaToken } from "@/lib/media/tokens";
-import { applySegmentTemplate, isVidlinkCdn, rewriteMpd } from "@/lib/providers/vidlink-urls";
+import { applySegmentTemplate, isVidlinkCdn, rewriteHls, rewriteMpd } from "@/lib/providers/vidlink-urls";
 import { fetchBody, prefetchBody, cachedBody, openSegment } from "@/lib/providers/vidlink-cache";
 import { parseByteRange } from "@/lib/torrent/range";
 
@@ -52,9 +52,12 @@ export async function GET(request: Request): Promise<Response> {
   const headers = { ...PLAYER_HEADERS, ...origin };
   if (!isAllowedUpstream(upstream)) return jsonError(403, "This host is not allowed");
 
-  // Manifest request: rewrite every segment URL to a signed same-origin URL so
-  // dash.js fetches all chunks through this route without needing CDN headers.
-  if (/\.mpd(?:$|\?)/i.test(upstream)) {
+  // Manifest request: rewrite every child URL (DASH segments or HLS chunks to
+  // signed same-origin URLs) so the player fetches all media through this route
+  // without needing CDN headers.
+  const isDashManifest = /\.mpd(?:$|\?)/i.test(upstream);
+  const isHlsManifest = /\.m3u8(?:$|\?)/i.test(upstream);
+  if (isDashManifest || isHlsManifest) {
     let manifest: string;
     try {
       // Cached briefly: the edge takes several seconds on a cold title and the
@@ -65,30 +68,37 @@ export async function GET(request: Request): Promise<Response> {
     } catch {
       return jsonError(502, "The stream provider did not respond");
     }
-    const rewritten = rewriteMpd(manifest, upstream, (template) =>
+    const sign = (template: string) =>
       `/api/vidlink?token=${encodeURIComponent(
         signMediaToken(template, "vidlink", "stream", 4 * 60 * 60, [], origin),
-      )}`,
-    );
+      )}`;
+    const rewritten = isDashManifest
+      ? rewriteMpd(manifest, upstream, sign)
+      : rewriteHls(manifest, upstream, sign);
     if (!rewritten) return jsonError(502, "This stream has an unsupported manifest");
     return new Response(rewritten, {
       status: 200,
       headers: {
         ...CORS_HEADERS,
-        "content-type": "application/dash+xml; charset=utf-8",
+        "content-type": isDashManifest
+          ? "application/dash+xml; charset=utf-8"
+          : "application/vnd.apple.mpegurl; charset=utf-8",
         "cache-control": "private, max-age=600",
       },
     });
   }
 
-  // Segment/init request: substitute the representation and sequence number,
-  // then serve the cached bytes (or download once). Segments are immutable, so
-  // the cache is also what makes a seek or a rewatch instant.
+  // Segment/init request: substitute the representation and sequence number
+  // for DASH templates; HLS chunks are already absolute and arrive signed as-is.
   const url = new URL(request.url);
   const representation = url.searchParams.get("rep");
   const number = url.searchParams.get("n");
-  if (!representation) return jsonError(400, "A representation is required");
-  const resolved = applySegmentTemplate(upstream, representation, number);
+  let resolved: string | null;
+  if (representation) {
+    resolved = applySegmentTemplate(upstream, representation, number);
+  } else {
+    resolved = upstream.includes("$") ? null : upstream;
+  }
   if (!resolved) return jsonError(400, "This segment link is not valid");
   if (!isAllowedUpstream(resolved)) return jsonError(403, "This host is not allowed");
 
@@ -123,8 +133,8 @@ export async function GET(request: Request): Promise<Response> {
   // dominates a cold title; overlapping the next requests removes it from the
   // critical path.
   const sequence = Number(number);
-  if (Number.isInteger(sequence) && sequence > 0) {
-    for (let ahead = 1; ahead <= 3; ahead++) {
+  if (representation && Number.isInteger(sequence) && sequence > 0) {
+    for (let ahead = 1; ahead <= 6; ahead++) {
       const next = applySegmentTemplate(upstream, representation, String(sequence + ahead));
       if (next && isAllowedUpstream(next)) prefetchBody(next, headers);
     }
@@ -136,12 +146,19 @@ export async function GET(request: Request): Promise<Response> {
   const opened = await openSegment(resolved, headers);
   if (!opened) return jsonError(504, "The stream segment timed out");
 
+  const contentType =
+    opened.contentType === "application/octet-stream" && /\.ts(?:$|\?)/i.test(resolved)
+      ? "video/mp2t"
+      : opened.contentType;
+  const responseHeaders: Record<string, string> = {
+    ...CORS_HEADERS,
+    "content-type": contentType,
+    "cache-control": "private, max-age=3600",
+  };
+  if (opened.contentLength) responseHeaders["content-length"] = String(opened.contentLength);
+
   return new Response(opened.stream, {
     status: 200,
-    headers: {
-      ...CORS_HEADERS,
-      "content-type": opened.contentType,
-      "cache-control": "private, max-age=3600",
-    },
+    headers: responseHeaders,
   });
 }

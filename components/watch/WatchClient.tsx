@@ -28,6 +28,8 @@ import type {
 import { VideoPlayer } from "@/components/player/VideoPlayer";
 import { Poster } from "@/components/media/Poster";
 import { useToast } from "@/components/ui/ToastProvider";
+import { usePlaybackPreferences } from "@/lib/client/usePlaybackPreferences";
+import { PLAYBACK_LANGUAGE_OPTIONS, PLAYBACK_QUALITY_OPTIONS } from "@/lib/playback/preferences";
 import { formatRuntime, languageLabel } from "@/lib/format";
 import { cn } from "@/lib/cn";
 
@@ -72,6 +74,7 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
   const { toast } = useToast();
   const seasonParam = parsePositive(searchParams.get("season"));
   const episodeParam = parsePositive(searchParams.get("episode"));
+  const { preferences, update: updatePreferences } = usePlaybackPreferences();
 
   const [data, setData] = useState<PlaybackData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -80,6 +83,11 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
   const [favoriteBusy, setFavoriteBusy] = useState(false);
   const [selectedSeason, setSelectedSeason] = useState(1);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  // The player memoizes its ranked source list on this prop. Rebuilding the
+  // array on every render of this page (a menu closing, a preference saved)
+  // used to look like a new source list and re-attached the media element,
+  // which dropped playback back to zero mid-film.
+  const playerSources = useMemo(() => data?.sources.slice(0, 48) ?? [], [data]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -260,6 +268,12 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
   const media = data.media;
   const hasSeasons = !!data.media.seasons && data.media.seasons.length > 0;
   const resumeAt = data.progress && !data.progress.completed ? data.progress.position : 0;
+  const audioLanguage =
+    PLAYBACK_LANGUAGE_OPTIONS.find((option) => option.code === preferences.audioLanguage)?.label ??
+    languageLabel(preferences.audioLanguage);
+  const qualityLabel =
+    PLAYBACK_QUALITY_OPTIONS.find((option) => option.value === preferences.quality)?.label ??
+    "Highest";
 
   return (
     <div className="mx-auto w-full max-w-[1700px] px-[var(--page-gutter)] pb-20 pt-4">
@@ -300,11 +314,13 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
       <div className="poster-frame overflow-hidden border border-white/[0.09] bg-black">
         <VideoPlayer
           key={`${media.key}-${data.episode?.season ?? 0}-${data.episode?.number ?? 0}-${data.sources.map((source) => source.id).join("-")}`}
-          sources={data.sources.slice(0, 48)}
+          sources={playerSources}
           subtitles={data.subtitles}
           poster={media.backdrop ?? media.poster}
           title={data.episode ? `${media.title} — ${currentEpisodeLabel(data)}` : media.title}
           startPosition={resumeAt}
+          preferences={preferences}
+          onPreferencesChange={updatePreferences}
           nextLabel={
             data.nextEpisode
               ? `Next: S${data.nextEpisode.season} E${data.nextEpisode.number}`
@@ -321,6 +337,10 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
         <span className="flex items-center gap-1.5">
           <span className="size-1.5 rounded-full bg-accent" />
           {data.sources.length} source{data.sources.length === 1 ? "" : "s"} ranked
+        </span>
+        <span className="text-accent-soft/70">
+          {audioLanguage} audio · {qualityLabel} · Subtitles{" "}
+          {preferences.subtitles === "off" ? "off" : "auto"}
         </span>
         <span>Signed proxy</span>
         <span className="hidden sm:inline">Space play · ←/→ seek · C subtitles · F fullscreen</span>

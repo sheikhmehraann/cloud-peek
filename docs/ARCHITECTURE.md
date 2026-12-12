@@ -15,7 +15,7 @@ Next.js server
   ├── /api/home, /search, /media, /streams     provider aggregation
   ├── /api/catalogue, /browse                  paginated worldwide catalogue
   ├── /api/stream, /subtitle                   signed media proxy
-  ├── /api/torrent, /vidlink                   torrent and DASH streaming
+  ├── /api/torrent, /vidlink                   torrent, DASH and HLS streaming
   ├── /api/library/*                           profile history/favourites
   ├── /api/providers, /plugins, /repositories  admin management
   └── /api/health, /settings                   diagnostics
@@ -63,15 +63,27 @@ the first page. A provider failure is returned in `providerErrors` while other r
 1. `GET /api/streams?key=...&season=&episode=` decodes the media key and finds the provider.
 2. Details are loaded and, for series, the requested episode is selected.
 3. `getStreams()` returns direct media and subtitle URLs. The Stremio provider runs the addon
-   sweep and the Vidlink resolver together, then merges Vidlink's signed DASH stream in front of
-   the torrent list so the fastest source is first without hiding the others.
+   sweep and the Vidlink resolver together, then merges Vidlink's signed adaptive stream in front of
+   the torrent list so the fastest source is first without hiding the others. Vidlink answers with
+   either a DASH manifest or an HLS playlist depending on the title; both are carried as the same
+   signed `/api/vidlink` source, and the manifest's audio languages and tallest representation
+   travel with it when the edge answers within the resolver's short inspection window.
 4. Sources are ranked by measured health (`lib/providers/stream-rank.ts`): proven HTTP sources
    first, then torrents measured at ≥ 1.5 MB/s, then unproven ones, then swarms flagged dead.
    Dead sources stay in the response for manual retry but the player never fails over into them.
-5. Every URL is checked against the provider's `allowedMediaHosts`.
-6. Accepted URLs are signed into short-lived tokens and returned as `/api/stream?token=...`,
+   The player then applies the stored preferences on top (`lib/playback/preferences.ts`):
+   direct HTTP releases keep the head of the list because they never wait on a swarm, and the
+   preferred audio language, then the preferred resolution, order the torrent band. The ranked
+   list is memoized on the source set — rebuilding it must not re-attach the media element.
+5. Playback preferences (`audioLanguage`, `subtitleLanguage`, `subtitles`, `quality`) default to
+   Hindi, Hindi, off and highest, are stored in `localStorage` under `cloud-peek.playback.v1`,
+   and are written back whenever the player's menu changes one. The player reads the manifest's
+   own audio tracks through dash.js `getTracksFor("audio")` / hls.js `audioTracks`, so a release
+   without a Hindi track keeps its original audio and still lists every track it carries.
+6. Every URL is checked against the provider's `allowedMediaHosts`.
+7. Accepted URLs are signed into short-lived tokens and returned as `/api/stream?token=...`,
    `/api/subtitle?token=...` and `/api/vidlink?token=...`.
-7. The browser player requests the proxy, which validates the token, re-checks the target against
+8. The browser player requests the proxy, which validates the token, re-checks the target against
    SSRF rules, forwards the request and streams the response back.
 
 ### Browse

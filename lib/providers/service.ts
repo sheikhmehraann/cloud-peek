@@ -353,7 +353,12 @@ async function rankStreamsByHealth(sources: StreamSource[]): Promise<{
     return {
       sources,
       health: new Map(),
-      availability: new Map(sources.map((source) => [source.id, "unproven" as const])),
+      availability: new Map(
+        sources.map((source): [string, StreamAvailability] => [
+          source.id,
+          source.kind === "torrent" ? "unproven" : "ready",
+        ]),
+      ),
     };
   }
 

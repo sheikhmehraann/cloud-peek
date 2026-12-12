@@ -3,13 +3,16 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type MouseEvent,
 } from "react";
 import type HlsType from "hls.js";
+import type { MediaInfo, MediaPlayerClass } from "dashjs";
 import {
   Check,
+  Languages,
   LoaderCircle,
   Maximize,
   Minimize,
@@ -26,8 +29,52 @@ import {
 import type { PlaybackData } from "@/lib/client/types";
 import { formatTime, languageLabel } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import {
+  DEFAULT_PLAYBACK_PREFERENCES,
+  languageMatches,
+  normalizeLanguageTag,
+  orderSourcesForPreferences,
+  orderSubtitlesForPreferences,
+  pickAudioTrack,
+  pickSubtitle,
+  qualityPreferenceFromLabel,
+  qualityRank,
+  readPlaybackPreferences,
+  type PlaybackPreferences,
+  type PlaybackQuality,
+} from "@/lib/playback/preferences";
 
 type Menu = "none" | "subtitles" | "settings";
+
+interface AudioChoice {
+  id: string;
+  label: string;
+  language: string;
+}
+
+interface QualityChoice {
+  id: string;
+  label: string;
+  height: number;
+}
+
+interface NativeAudioTrack {
+  id?: string;
+  label?: string;
+  language?: string;
+  enabled: boolean;
+}
+
+interface NativeAudioTrackList {
+  length: number;
+  [index: number]: NativeAudioTrack;
+}
+
+interface DashQualityRep {
+  index: number;
+  height: number;
+  bandwidth: number;
+}
 
 export interface VideoPlayerProps {
   sources: PlaybackData["sources"];
@@ -36,6 +83,8 @@ export interface VideoPlayerProps {
   title: string;
   startPosition?: number;
   nextLabel?: string | null;
+  preferences?: PlaybackPreferences;
+  onPreferencesChange?: (patch: Partial<PlaybackPreferences>) => void;
   onProgress: (position: number, duration: number) => void;
   onPause?: (position: number, duration: number) => void;
   onEnded?: (position: number, duration: number) => void;
@@ -49,6 +98,8 @@ export function VideoPlayer({
   title,
   startPosition = 0,
   nextLabel,
+  preferences,
+  onPreferencesChange,
   onProgress,
   onPause,
   onEnded,
@@ -59,8 +110,23 @@ export function VideoPlayer({
   const hideTimer = useRef<number | null>(null);
   const lastSave = useRef(0);
   const resumeTime = useRef(startPosition);
+  const prefs = preferences ?? DEFAULT_PLAYBACK_PREFERENCES;
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
+  // Read once per mount: the source ranking and the initial subtitle track
+  // need the stored values before the preference hook's effect runs. Read
+  // lazily so a `timeupdate` render never parses localStorage again.
+  const initialPreferencesRef = useRef<PlaybackPreferences | null>(null);
+  if (initialPreferencesRef.current === null) {
+    initialPreferencesRef.current = readPlaybackPreferences();
+  }
+  const initialPreferences = initialPreferencesRef.current;
 
   const [sourceIndex, setSourceIndex] = useState(0);
+  const orderedSources = useMemo(
+    () => orderSourcesForPreferences(sources, initialPreferences),
+    [initialPreferences, sources],
+  );
   const [started, setStarted] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -72,15 +138,28 @@ export function VideoPlayer({
   const [waiting, setWaiting] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [menu, setMenu] = useState<Menu>("none");
-  const [subtitleId, setSubtitleId] = useState<string | "off">(
-    subtitles.find((subtitle) => subtitle.default)?.id ?? "off",
-  );
+  const [subtitleId, setSubtitleId] = useState<string | "off">(() => {
+    if (initialPreferences.subtitles !== "auto") return "off";
+    return pickSubtitle(subtitles, initialPreferences.subtitleLanguage)?.id ?? "off";
+  });
   const [speed, setSpeed] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [audioChoices, setAudioChoices] = useState<AudioChoice[]>([]);
+  const [audioTrackId, setAudioTrackId] = useState<string | null>(null);
+  const [qualityChoices, setQualityChoices] = useState<QualityChoice[]>([]);
+  const [qualityId, setQualityId] = useState("auto");
 
-  const activeSource = sources[sourceIndex];
+  const dashRef = useRef<MediaPlayerClass | null>(null);
+  const hlsRef = useRef<HlsType | null>(null);
+  const dashQuality = useRef<DashQualityRep[]>([]);
+  const nativeAudio = useRef<NativeAudioTrack[]>([]);
+  const audioByChoice = useRef<Map<string, MediaInfo>>(new Map());
+  const dashPreferencesApplied = useRef(false);
+  const dashQualityApplied = useRef(false);
+
+  const activeSource = orderedSources[sourceIndex];
   const sourceIndexRef = useRef(sourceIndex);
   sourceIndexRef.current = sourceIndex;
   const autoSwitches = useRef(0);
@@ -94,13 +173,183 @@ export function VideoPlayer({
     noticeTimer.current = window.setTimeout(() => setNotice(null), 7000);
   }, []);
 
+  const orderedSubtitles = useMemo(
+    () => orderSubtitlesForPreferences(subtitles, prefs),
+    [prefs, subtitles],
+  );
+
+  const applyDashQuality = useCallback(
+    (player: MediaPlayerClass, preference: PlaybackQuality) => {
+      if (!dashQuality.current.length) return;
+      if (preference === "auto") {
+        player.updateSettings({ streaming: { abr: { autoSwitchBitrate: { video: true } } } });
+        setQualityId("auto");
+        return;
+      }
+      const targetRank = preference === "highest" ? 5 : qualityRank(preference);
+      const target = [...dashQuality.current].sort((a, b) => {
+        const aDistance = Math.abs(qualityRank(`${a.height}p`) - targetRank);
+        const bDistance = Math.abs(qualityRank(`${b.height}p`) - targetRank);
+        if (aDistance !== bDistance) return aDistance - bDistance;
+        if (a.height !== b.height) return b.height - a.height;
+        return b.bandwidth - a.bandwidth;
+      })[0];
+      if (!target) return;
+      player.updateSettings({ streaming: { abr: { autoSwitchBitrate: { video: false } } } });
+      player.setRepresentationForTypeByIndex("video", target.index, true);
+      setQualityId(String(target.height));
+    },
+    [],
+  );
+
+  const syncDashTracks = useCallback(
+    (player: MediaPlayerClass) => {
+      const audio = player.getTracksFor("audio") ?? [];
+      const map = new Map<string, MediaInfo>();
+      const choices: AudioChoice[] = audio.map((track, index) => {
+        const id = String(track.index ?? index);
+        map.set(id, track);
+        return {
+          id,
+          label:
+            track.labels?.[0]?.text?.trim() ||
+            (track.lang ? languageLabel(track.lang) : "") ||
+            `Audio ${index + 1}`,
+          language: track.lang ?? "",
+        };
+      });
+      audioByChoice.current = map;
+      setAudioChoices(choices);
+
+      const preferred = pickAudioTrack(
+        audio.map((track, index) => ({
+          track,
+          index,
+          lang: track.lang,
+          label: track.labels?.[0]?.text,
+        })),
+        prefsRef.current.audioLanguage,
+      );
+      if (!dashPreferencesApplied.current) {
+        dashPreferencesApplied.current = true;
+        if (preferred) {
+          player.setCurrentTrack(preferred.track);
+          setAudioTrackId(String(preferred.track.index ?? preferred.index));
+        } else {
+          const current = player.getCurrentTrackFor("audio");
+          setAudioTrackId(
+            current?.index !== null && current?.index !== undefined
+              ? String(current.index)
+              : null,
+          );
+        }
+      }
+
+      const video = player.getTracksFor("video") ?? [];
+      const reps: DashQualityRep[] = [];
+      let offset = 0;
+      for (const track of video) {
+        const bitrates = track.bitrateList ?? [];
+        bitrates.forEach((bitrate, bitrateIndex) => {
+          if (!bitrate.height) return;
+          reps.push({
+            index: offset + bitrateIndex,
+            height: bitrate.height,
+            bandwidth: bitrate.bandwidth ?? 0,
+          });
+        });
+        offset += bitrates.length;
+      }
+      dashQuality.current = reps;
+      const heights = [...new Set(reps.map((rep) => rep.height))].sort((a, b) => b - a);
+      setQualityChoices(
+        heights.map((height) => ({ id: String(height), label: `${height}p`, height })),
+      );
+      if (!dashQualityApplied.current) {
+        dashQualityApplied.current = true;
+        applyDashQuality(player, prefsRef.current.quality);
+      }
+    },
+    [applyDashQuality],
+  );
+
+  const applyHlsQuality = useCallback((hls: HlsType, preference: PlaybackQuality) => {
+    const levels = hls.levels ?? [];
+    if (levels.length <= 1) return;
+    if (preference === "auto") {
+      hls.currentLevel = -1;
+      setQualityId("auto");
+      return;
+    }
+    const targetRank = preference === "highest" ? 5 : qualityRank(preference);
+    const target = levels
+      .map((level, index) => ({ level, index }))
+      .filter(({ level }) => (level.height ?? 0) > 0)
+      .sort((a, b) => {
+        const aDistance = Math.abs(qualityRank(`${a.level.height}p`) - targetRank);
+        const bDistance = Math.abs(qualityRank(`${b.level.height}p`) - targetRank);
+        if (aDistance !== bDistance) return aDistance - bDistance;
+        return (b.level.height ?? 0) - (a.level.height ?? 0);
+      })[0];
+    if (!target) return;
+    hls.currentLevel = target.index;
+    setQualityId(String(target.level.height));
+  }, []);
+
+  const syncHlsTracks = useCallback(
+    (hls: HlsType) => {
+      const tracks = hls.audioTracks ?? [];
+      const choices: AudioChoice[] = tracks.map((track, index) => ({
+        id: `hls-${index}`,
+        label: track.name?.trim() || (track.lang ? languageLabel(track.lang) : "") || `Audio ${index + 1}`,
+        language: track.lang ?? "",
+      }));
+      setAudioChoices(choices);
+      const preferred = tracks.findIndex(
+        (track) =>
+          languageMatches(track.lang, prefsRef.current.audioLanguage) ||
+          languageMatches(track.name, prefsRef.current.audioLanguage),
+      );
+      if (preferred >= 0) {
+        hls.audioTrack = preferred;
+        setAudioTrackId(`hls-${preferred}`);
+      } else if (tracks.length > 0) {
+        setAudioTrackId(`hls-${Math.max(0, hls.audioTrack)}`);
+      }
+
+      const levels = hls.levels ?? [];
+      if (levels.length > 1) {
+        const heights = [...new Set(levels.map((level) => level.height).filter(Boolean))].sort(
+          (a, b) => b - a,
+        );
+        setQualityChoices(
+          heights.map((height) => ({ id: String(height), label: `${height}p`, height })),
+        );
+      }
+      applyHlsQuality(hls, prefsRef.current.quality);
+    },
+    [applyHlsQuality],
+  );
+
+  useEffect(() => {
+    setAudioChoices([]);
+    setAudioTrackId(null);
+    setQualityChoices([]);
+    setQualityId("auto");
+    dashQuality.current = [];
+    audioByChoice.current = new Map();
+    nativeAudio.current = [];
+    dashPreferencesApplied.current = false;
+    dashQualityApplied.current = false;
+  }, [activeSource?.id]);
+
   const switchSource = useCallback(
     (reason: "stall" | "error"): boolean => {
       // Skip swarms the server measured as dead: retrying them costs another
       // ten seconds of black frame per release and never produces a picture.
       let next = -1;
-      for (let index = sourceIndexRef.current + 1; index < sources.length; index++) {
-        if (sources[index].availability !== "dead") {
+      for (let index = sourceIndexRef.current + 1; index < orderedSources.length; index++) {
+        if (orderedSources[index].availability !== "dead") {
           next = index;
           break;
         }
@@ -121,7 +370,7 @@ export function VideoPlayer({
       setSourceIndex(next);
       return true;
     },
-    [flashNotice, sources],
+    [flashNotice, orderedSources],
   );
 
   const showControls = useCallback(() => {
@@ -166,16 +415,51 @@ export function VideoPlayer({
         if (disposed) return;
         const player = MediaPlayer().create();
         dash = player;
+        dashRef.current = player;
         // The proxy prefetches ahead of the playhead, so asking dash.js to keep
         // a deep buffer lets those requests land before the viewer needs them.
+        // Retries cover the CDN's occasional cold-edge 5xx without a source
+        // switch; 40 s of buffer is roughly eight five-second segments.
         player.updateSettings({
           streaming: {
             buffer: {
-              bufferTimeDefault: 30,
-              bufferTimeAtTopQuality: 45,
-              bufferTimeAtTopQualityLongForm: 60,
+              fastSwitchEnabled: true,
+              bufferTimeDefault: 40,
+              bufferTimeAtTopQuality: 60,
+              bufferTimeAtTopQualityLongForm: 90,
+              bufferToKeep: 20,
+              bufferPruningInterval: 10,
+              stallThreshold: 1.2,
             },
+            abr: {
+              autoSwitchBitrate: { video: true, audio: true },
+            },
+            retryAttempts: {
+              MPD: 3,
+              MediaSegment: 4,
+              InitializationSegment: 3,
+              IndexSegment: 3,
+            },
+            retryIntervals: {
+              MPD: 1000,
+              MediaSegment: 700,
+              InitializationSegment: 700,
+              IndexSegment: 700,
+            },
+            gaps: { jumpGaps: true, smallGapLimit: 1.5 },
+            text: { defaultEnabled: false },
           },
+        });
+        player.on(MediaPlayer.events.STREAM_INITIALIZED, () => {
+          if (disposed) return;
+          syncDashTracks(player);
+        });
+        player.on(MediaPlayer.events.TRACK_CHANGE_RENDERED, () => {
+          if (disposed) return;
+          const current = player.getCurrentTrackFor("audio");
+          if (current?.index !== null && current?.index !== undefined) {
+            setAudioTrackId(String(current.index));
+          }
         });
         player.on(MediaPlayer.events.ERROR, () => {
           if (disposed) return;
@@ -202,7 +486,24 @@ export function VideoPlayer({
           hls = new Hls({
             enableWorker: true,
             lowLatencyMode: false,
-            backBufferLength: 90,
+            backBufferLength: 30,
+            maxBufferLength: 40,
+            maxMaxBufferLength: 90,
+            maxBufferSize: 120 * 1000 * 1000,
+            maxBufferHole: 0.5,
+            startFragPrefetch: true,
+          });
+          hlsRef.current = hls;
+          hls.on(Hls.Events.MANIFEST_PARSED, () => {
+            if (disposed) return;
+            syncHlsTracks(hls as HlsType);
+          });
+          hls.on(Hls.Events.AUDIO_TRACK_SWITCHED, (_event, data) => {
+            if (disposed) return;
+            // `data.id` is the manifest track id; the picker keys on the
+            // audioTracks index, so map one to the other.
+            const index = (hls?.audioTracks ?? []).findIndex((track) => track.id === data.id);
+            setAudioTrackId(`hls-${index >= 0 ? index : Math.max(0, hls?.audioTrack ?? 0)}`);
           });
           hls.loadSource(activeSource.url);
           hls.attachMedia(video);
@@ -259,11 +560,13 @@ export function VideoPlayer({
       video.removeEventListener("canplay", maybeAutoplay);
       if (hls) hls.destroy();
       if (dash) dash.destroy();
+      if (hlsRef.current === hls) hlsRef.current = null;
+      if (dashRef.current === dash) dashRef.current = null;
       videoElement.pause();
       videoElement.removeAttribute("src");
       videoElement.load();
     };
-  }, [activeSource, switchSource]);
+  }, [activeSource, switchSource, syncDashTracks, syncHlsTracks]);
 
   // A source can fail before it ever fires `waiting` (and the next source may
   // never autoplay because playback was paused by the previous failure). Give
@@ -325,10 +628,10 @@ export function VideoPlayer({
     if (!video) return;
     const tracks = video.textTracks;
     for (let index = 0; index < tracks.length; index++) {
-      const id = subtitles[index]?.id;
+      const id = orderedSubtitles[index]?.id;
       tracks[index].mode = subtitleId !== "off" && id === subtitleId ? "showing" : "disabled";
     }
-  }, [subtitleId, subtitles]);
+  }, [subtitleId, orderedSubtitles]);
 
   const persistProgress = useCallback(
     (force = false) => {
@@ -349,15 +652,56 @@ export function VideoPlayer({
     if (!video) return;
     let disposed = false;
 
+    const syncNativeAudio = () => {
+      const list = (video as HTMLVideoElement & { audioTracks?: NativeAudioTrackList })
+        .audioTracks;
+      if (!list || list.length <= 1) return;
+      const tracks: NativeAudioTrack[] = [];
+      for (let index = 0; index < list.length; index++) tracks.push(list[index]);
+      nativeAudio.current = tracks;
+      setAudioChoices(
+        tracks.map((track, index) => ({
+          id: `native-${index}`,
+          label:
+            track.label?.trim() ||
+            (track.language ? languageLabel(track.language) : "") ||
+            `Audio ${index + 1}`,
+          language: track.language ?? "",
+        })),
+      );
+      const preferred = tracks.findIndex(
+        (track) =>
+          languageMatches(track.language, prefsRef.current.audioLanguage) ||
+          languageMatches(track.label, prefsRef.current.audioLanguage),
+      );
+      if (preferred >= 0) {
+        tracks[preferred].enabled = true;
+        setAudioTrackId(`native-${preferred}`);
+      }
+    };
     const onLoadedMetadata = () => {
       setDuration(video.duration || 0);
       setWaiting(false);
+      syncNativeAudio();
+    };
+    const clearStallTimer = () => {
+      if (stallTimer.current) {
+        window.clearTimeout(stallTimer.current);
+        stallTimer.current = null;
+      }
+    };
+    const bufferedAhead = () => {
+      if (video.buffered.length === 0) return 0;
+      return video.buffered.end(video.buffered.length - 1) - video.currentTime;
     };
     const onTimeUpdate = () => {
       setCurrentTime(video.currentTime);
       if (video.buffered.length > 0) {
         setBuffered(video.buffered.end(video.buffered.length - 1));
       }
+      // Data caught up with the playhead: whatever caused `waiting` has been
+      // resolved even if the `playing` event is a tick late.
+      if (bufferedAhead() >= 2) clearStallTimer();
       persistProgress();
     };
     const onPlay = () => {
@@ -372,12 +716,6 @@ export function VideoPlayer({
       onPause?.(video.currentTime, Number.isFinite(video.duration) ? video.duration : 0);
       persistProgress(true);
     };
-    const clearStallTimer = () => {
-      if (stallTimer.current) {
-        window.clearTimeout(stallTimer.current);
-        stallTimer.current = null;
-      }
-    };
     const onWaiting = () => {
       setWaiting(true);
       // A cold torrent can legitimately take up to a minute to connect; a
@@ -387,7 +725,7 @@ export function VideoPlayer({
       const predicted = activeSource.startupSeconds;
       const delay =
         video.currentTime > 1
-          ? 12_000
+          ? 15_000
           : predicted && predicted > 100
             ? 5_000
             : predicted
@@ -401,6 +739,12 @@ export function VideoPlayer({
           );
         }
       }, delay);
+    };
+    const onProgress = () => {
+      if (video.buffered.length > 0) {
+        setBuffered(video.buffered.end(video.buffered.length - 1));
+      }
+      if (bufferedAhead() >= 2) clearStallTimer();
     };
     const onPlaying = () => {
       clearStallTimer();
@@ -460,6 +804,7 @@ export function VideoPlayer({
     video.addEventListener("loadedmetadata", onLoadedMetadata);
     video.addEventListener("durationchange", onLoadedMetadata);
     video.addEventListener("timeupdate", onTimeUpdate);
+    video.addEventListener("progress", onProgress);
     video.addEventListener("play", onPlay);
     video.addEventListener("pause", handlePause);
     video.addEventListener("waiting", onWaiting);
@@ -479,6 +824,7 @@ export function VideoPlayer({
       video.removeEventListener("loadedmetadata", onLoadedMetadata);
       video.removeEventListener("durationchange", onLoadedMetadata);
       video.removeEventListener("timeupdate", onTimeUpdate);
+      video.removeEventListener("progress", onProgress);
       video.removeEventListener("play", onPlay);
       video.removeEventListener("pause", handlePause);
       video.removeEventListener("waiting", onWaiting);
@@ -552,12 +898,30 @@ export function VideoPlayer({
     }
   }, []);
 
+  const applySubtitlePreference = useCallback(
+    (id: string | "off") => {
+      setSubtitleId(id);
+      if (id === "off") {
+        onPreferencesChange?.({ subtitles: "off" });
+        return;
+      }
+      // Persist the track's language so the next title opens the same subtitle.
+      const subtitle = orderedSubtitles.find((entry) => entry.id === id);
+      const language = subtitle ? normalizeLanguageTag(subtitle.language) : null;
+      onPreferencesChange?.({
+        subtitles: "auto",
+        ...(language ? { subtitleLanguage: language } : {}),
+      });
+    },
+    [onPreferencesChange, orderedSubtitles],
+  );
+
   const cycleSubtitles = useCallback(() => {
-    if (!subtitles.length) return;
-    const ids: Array<string | "off"> = ["off", ...subtitles.map((subtitle) => subtitle.id)];
+    if (!orderedSubtitles.length) return;
+    const ids: Array<string | "off"> = ["off", ...orderedSubtitles.map((subtitle) => subtitle.id)];
     const index = ids.indexOf(subtitleId);
-    setSubtitleId(ids[(index + 1) % ids.length]);
-  }, [subtitleId, subtitles]);
+    applySubtitlePreference(ids[(index + 1) % ids.length]);
+  }, [applySubtitlePreference, subtitleId, orderedSubtitles]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -602,11 +966,67 @@ export function VideoPlayer({
     setSourceIndex(index);
     setStarted(true);
     setMenu("none");
+    const quality = orderedSources[index]?.quality;
+    const preference = quality ? qualityPreferenceFromLabel(quality) : null;
+    if (preference) onPreferencesChange?.({ quality: preference });
   }
 
   function selectSubtitle(id: string | "off") {
-    setSubtitleId(id);
+    applySubtitlePreference(id);
     setMenu("none");
+  }
+
+  function selectAudio(id: string) {
+    setAudioTrackId(id);
+    const track = audioByChoice.current.get(id);
+    if (dashRef.current && track) {
+      dashRef.current.setCurrentTrack(track);
+    } else if (hlsRef.current) {
+      const index = Number(id.replace("hls-", ""));
+      if (Number.isInteger(index)) hlsRef.current.audioTrack = index;
+    } else {
+      const nativeIndex = Number(id.replace("native-", ""));
+      if (Number.isInteger(nativeIndex) && nativeAudio.current[nativeIndex]) {
+        nativeAudio.current[nativeIndex].enabled = true;
+      }
+    }
+    const choice = audioChoices.find((entry) => entry.id === id);
+    const language =
+      normalizeLanguageTag(choice?.language) ?? normalizeLanguageTag(choice?.label);
+    if (language) onPreferencesChange?.({ audioLanguage: language });
+    setMenu("none");
+  }
+
+  function selectQuality(id: string) {
+    if (id === "auto") {
+      dashRef.current?.updateSettings({
+        streaming: { abr: { autoSwitchBitrate: { video: true } } },
+      });
+      if (hlsRef.current) hlsRef.current.currentLevel = -1;
+      setQualityId("auto");
+      onPreferencesChange?.({ quality: "auto" });
+      return;
+    }
+    const height = Number(id);
+    if (!Number.isFinite(height)) return;
+    if (dashRef.current) {
+      const target = [...dashQuality.current]
+        .filter((rep) => rep.height === height)
+        .sort((a, b) => b.bandwidth - a.bandwidth)[0];
+      if (target) {
+        dashRef.current.updateSettings({
+          streaming: { abr: { autoSwitchBitrate: { video: false } } },
+        });
+        dashRef.current.setRepresentationForTypeByIndex("video", target.index, true);
+      }
+    }
+    if (hlsRef.current) {
+      const index = hlsRef.current.levels.findIndex((level) => level.height === height);
+      if (index >= 0) hlsRef.current.currentLevel = index;
+    }
+    setQualityId(id);
+    const preference = qualityPreferenceFromLabel(`${height}p`);
+    if (preference) onPreferencesChange?.({ quality: preference });
   }
 
   function changeSpeed(value: number) {
@@ -645,7 +1065,7 @@ export function VideoPlayer({
         onClick={onVideoClick}
         onDoubleClick={() => void toggleFullscreen()}
       >
-        {subtitles.map((subtitle) => (
+        {orderedSubtitles.map((subtitle) => (
           <track
             key={subtitle.id}
             kind="subtitles"
@@ -880,7 +1300,7 @@ export function VideoPlayer({
                   <Subtitles className="size-[18px]" />
                 </button>
                 {menu === "subtitles" && (
-                  <div className="glass-strong absolute bottom-12 right-0 w-60 overflow-hidden rounded-xl p-1.5">
+                  <div className="glass-strong fixed inset-x-3 bottom-24 z-[60] max-h-[60vh] overflow-y-auto rounded-2xl p-1.5 sm:absolute sm:inset-x-auto sm:bottom-12 sm:right-0 sm:z-auto sm:max-h-[min(60vh,28rem)] sm:w-60 sm:rounded-xl">
                     <p className="mono px-3 py-2 text-[0.55rem] uppercase tracking-[0.18em] text-mist/60">
                       Subtitles
                     </p>
@@ -892,7 +1312,7 @@ export function VideoPlayer({
                       Off
                       {subtitleId === "off" && <Check className="size-3.5 text-accent" />}
                     </button>
-                    {subtitles.map((subtitle) => (
+                    {orderedSubtitles.map((subtitle) => (
                       <button
                         key={subtitle.id}
                         type="button"
@@ -924,24 +1344,103 @@ export function VideoPlayer({
                 <Settings className={cn("size-[18px] transition", menu === "settings" && "rotate-45 text-accent")} />
               </button>
               {menu === "settings" && (
-                <div className="glass-strong absolute bottom-12 right-0 w-64 overflow-hidden rounded-xl p-1.5">
-                  <p className="mono px-3 py-2 text-[0.55rem] uppercase tracking-[0.18em] text-mist/60">
-                    Quality
+                <div className="glass-strong fixed inset-x-3 bottom-24 z-[60] max-h-[70vh] overflow-y-auto rounded-2xl p-1.5 sm:absolute sm:inset-x-auto sm:bottom-12 sm:right-0 sm:z-auto sm:max-h-[min(70vh,34rem)] sm:w-[min(19rem,calc(100vw-2.5rem))] sm:rounded-xl">
+                  <p className="mono flex items-center gap-1.5 px-3 py-2 text-[0.55rem] uppercase tracking-[0.18em] text-mist/60">
+                    <Languages className="size-3 text-accent" />
+                    Audio language
                   </p>
-                  {sources.map((source, index) => (
+                  {audioChoices.length > 0 ? (
+                    audioChoices.map((choice) => (
+                      <button
+                        key={choice.id}
+                        type="button"
+                        onClick={() => selectAudio(choice.id)}
+                        className={cn(
+                          "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs hover:bg-white/[0.05]",
+                          audioTrackId === choice.id ? "text-accent-soft" : "text-white/80",
+                        )}
+                      >
+                        <span className="truncate">{choice.label}</span>
+                        {audioTrackId === choice.id && <Check className="size-3.5 shrink-0 text-accent" />}
+                      </button>
+                    ))
+                  ) : (
+                    <p className="px-3 pb-2 text-[0.68rem] leading-5 text-white/45">
+                      {activeSource?.languages
+                        ? `Audio: ${activeSource.languages
+                            .split(",")
+                            .map((code) => languageLabel(code.trim()))
+                            .join(" · ")}`
+                        : "This release carries one audio track."}
+                    </p>
+                  )}
+
+                  {qualityChoices.length > 1 && (
+                    <>
+                      <p className="mono mt-1 border-t border-white/[0.06] px-3 pb-1 pt-3 text-[0.55rem] uppercase tracking-[0.18em] text-mist/60">
+                        Resolution
+                      </p>
+                      <div className="flex flex-wrap gap-1 px-2 pb-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => selectQuality("auto")}
+                          className={cn(
+                            "rounded-md px-2.5 py-1.5 text-[0.7rem] transition",
+                            qualityId === "auto"
+                              ? "bg-accent text-ink"
+                              : "bg-white/[0.04] text-white/70 hover:bg-white/[0.08]",
+                          )}
+                        >
+                          Auto
+                        </button>
+                        {qualityChoices.map((choice) => (
+                          <button
+                            key={choice.id}
+                            type="button"
+                            onClick={() => selectQuality(choice.id)}
+                            className={cn(
+                              "rounded-md px-2.5 py-1.5 text-[0.7rem] transition",
+                              qualityId === choice.id
+                                ? "bg-accent text-ink"
+                                : "bg-white/[0.04] text-white/70 hover:bg-white/[0.08]",
+                            )}
+                          >
+                            {choice.label}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+
+                  <p className="mono mt-1 border-t border-white/[0.06] px-3 pb-1 pt-3 text-[0.55rem] uppercase tracking-[0.18em] text-mist/60">
+                    Sources · highest first
+                  </p>
+                  {orderedSources.map((source, index) => (
                     <button
                       key={source.id}
                       type="button"
                       onClick={() => selectSource(index)}
-                      className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs text-white/80 hover:bg-white/[0.05]"
+                      className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs text-white/80 hover:bg-white/[0.05]"
                     >
-                      <span className="truncate">
-                        {source.label}
-                        <span className="ml-1.5 text-white/35">{source.type.toUpperCase()}</span>
+                      <span className="min-w-0 truncate">
+                        {source.quality}
+                        {source.languages && (
+                          <span className="ml-1.5 text-white/35">
+                            {source.languages
+                              .split(",")
+                              .map((code) => languageLabel(code.trim()))
+                              .join(" · ")}
+                          </span>
+                        )}
+                        <span className="ml-1.5 text-white/25">{source.type.toUpperCase()}</span>
+                        <span className="block truncate text-[0.62rem] text-white/35">
+                          {source.note ?? source.label}
+                        </span>
                       </span>
-                      {index === sourceIndex && <Check className="size-3.5 text-accent" />}
+                      {index === sourceIndex && <Check className="size-3.5 shrink-0 text-accent" />}
                     </button>
                   ))}
+
                   <p className="mono mt-1 border-t border-white/[0.06] px-3 pb-1 pt-3 text-[0.55rem] uppercase tracking-[0.18em] text-mist/60">
                     Speed
                   </p>
