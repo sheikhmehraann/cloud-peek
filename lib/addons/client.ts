@@ -24,6 +24,8 @@ export interface AddonMetaPreview {
   releaseInfo?: string | null;
   imdbRating?: string | null;
   genres?: string[] | null;
+  /** Cinemeta exposes the TMDB id used by the HTTP stream resolvers. */
+  moviedb_id?: number | string | null;
 }
 
 export interface AddonVideo {

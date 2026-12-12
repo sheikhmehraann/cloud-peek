@@ -24,6 +24,8 @@ export interface AddonVideoLike {
   released?: string | null;
   overview?: string | null;
   thumbnail?: string | null;
+  /** Episode runtime in minutes, when the addon supplies it. */
+  runtime?: number | string | null;
 }
 
 export interface AddonStreamLike {
@@ -111,6 +113,12 @@ export function episodesFromVideos(videos: AddonVideoLike[]): MediaDetails["seas
     if (number === null) continue;
     const title =
       cleanTitle(video.name) || cleanTitle(video.title) || `Episode ${number}`;
+    const runtime =
+      typeof video.runtime === "number"
+        ? video.runtime
+        : typeof video.runtime === "string"
+          ? Number(video.runtime.replace(/[^\d.]/g, ""))
+          : NaN;
     const episode: Episode = {
       id: video.id,
       title,
@@ -118,7 +126,7 @@ export function episodesFromVideos(videos: AddonVideoLike[]): MediaDetails["seas
       number,
       poster: video.thumbnail ?? null,
       description: video.overview ? video.overview.slice(0, 800) : null,
-      durationSeconds: null,
+      durationSeconds: Number.isFinite(runtime) && runtime > 0 ? Math.round(runtime * 60) : null,
     };
     const list = bySeason.get(season) ?? [];
     list.push(episode);
@@ -161,6 +169,8 @@ export interface TorrentCandidate {
   sizeBytes: number;
   source: string;
   languages: string;
+  /** Episode or movie runtime, used to estimate whether the bitrate fits. */
+  runtimeSeconds?: number | null;
 }
 
 export function qualityOf(text: string): string {
@@ -190,28 +200,48 @@ function sizeBytesOf(text: string): number {
   return multiplier ? Number(match[1]) * multiplier : 0;
 }
 
+function languageScore(filename: string): number {
+  const lower = filename.toLowerCase();
+  if (/[\u0400-\u04ff]/.test(filename)) return -2.2;
+  if (
+    /\b(?:french|truefrench|vff|vfq|german|deutsch|italian|italiano|spanish|espanol|castellano|latino|dublado|portuguese|portugues|brazilian|russian|turkish|polish|dutch|swedish|danish|norwegian|finnish)\b/i.test(
+      lower,
+    )
+  ) {
+    if (/\b(?:multi|dual)\b/i.test(lower)) return 0.2;
+    return -2.2;
+  }
+  if (/\b(?:multi|dual)[- ]?(?:audio|subs?)?\b/i.test(lower)) return 0.6;
+  if (/\b(?:eng|english)\b/i.test(lower)) return 0.8;
+  return 0;
+}
+
 /**
  * Streaming score: healthy, browser-friendly releases that can be downloaded
  * faster than they play rank first. A 20 GB remux is unwatchable on a home
  * connection even with many seeds, so size is penalised against the bitrate
- * the target quality actually needs.
+ * the target quality needs. Codec matters as much as container: an HEVC MP4
+ * looks native but Chrome often cannot decode it, while an AVC MKV is remuxed
+ * to MP4 with the video stream copied and plays everywhere.
  */
 function streamScore(candidate: TorrentCandidate): number {
   const filename = candidate.filename;
   const mp4 = MP4_RE.test(filename);
   const hevc = H265_RE.test(filename);
+  const avc = /\b(?:h\.?264|x\.?264|avc)\b/i.test(filename);
+  const av1 = /\bav1\b/i.test(filename);
 
   const qualityBonus: Record<string, number> = {
-    "4K": 2.4,
-    "1080p": 3,
-    "720p": 2.6,
-    "480p": 1.4,
-    CAM: -3,
+    "4K": 2.0,
+    "1080p": 2.6,
+    "720p": 3.0,
+    "480p": 1.8,
+    CAM: -6,
     Auto: 1.6,
   };
   const idealGb: Record<string, number> = {
-    "4K": 7,
-    "1080p": 2.2,
+    "4K": 6,
+    "1080p": 2.1,
     "720p": 1,
     "480p": 0.45,
     CAM: 0.8,
@@ -219,12 +249,19 @@ function streamScore(candidate: TorrentCandidate): number {
   };
 
   let score = qualityBonus[candidate.quality] ?? 1.4;
-  score += mp4 ? 2.2 : -0.4;
-  score += hevc ? -1.4 : 0.8;
-  score += Math.min(candidate.seeds, 1200) / 220;
+  // A native MP4 can be served with a plain Range request and starts playing
+  // almost immediately; an MKV has to be remuxed through ffmpeg, which cannot
+  // emit the first fragment until the first multi-megabyte piece arrives.
+  // Native playback is worth more than one resolution step.
+  score += mp4 ? 2.4 : -1.5;
+  score += avc ? 2.2 : hevc ? -4.2 : av1 ? -0.6 : 0.4;
+  score += languageScore(filename);
+  // Swarm health dominates: a dead 1080p release is worse than a live 720p.
+  score += Math.min(candidate.seeds, 2000) / 120;
   if (candidate.quality === "CAM") score -= 2.5;
-  if (candidate.seeds < 3) score -= 2.4;
-  else if (candidate.seeds < 10) score -= 0.8;
+  if (candidate.seeds <= 0) score -= 9;
+  else if (candidate.seeds < 5) score -= 3.2;
+  else if (candidate.seeds < 15) score -= 1;
 
   const sizeGb = candidate.sizeBytes / 1e9;
   const ideal = idealGb[candidate.quality] ?? 1.5;
@@ -234,6 +271,26 @@ function streamScore(candidate: TorrentCandidate): number {
     const ratio = sizeGb / ideal;
     if (ratio > 1.15) score -= Math.min(4.5, Math.log2(ratio) * 1.35);
     else if (ratio < 0.35) score -= 0.9;
+  }
+
+  // Bitrate, not resolution alone, decides whether a release can play without
+  // buffering. A 1.7 GB "360p" episode is ~5 Mbps and still stalls on a slow
+  // swarm; a lean 720p file at 1.5 Mbps keeps a healthy buffer.
+  const runtime = candidate.runtimeSeconds;
+  if (runtime && runtime >= 20 * 60 && candidate.sizeBytes > 0 && candidate.sizeBytes < 6e9) {
+    const mbps = (candidate.sizeBytes * 8) / (runtime * 1e6);
+    const target: Record<string, number> = {
+      "4K": 10,
+      "1080p": 2.8,
+      "720p": 1.6,
+      "480p": 0.9,
+      CAM: 0.9,
+      Auto: 1.2,
+    };
+    const wanted = target[candidate.quality] ?? 1.4;
+    if (mbps > wanted * 1.7) score -= Math.min(4.5, Math.log2(mbps / wanted) * 1.7);
+    else if (mbps <= wanted * 1.25) score += 0.9;
+    if (mbps < wanted * 0.25) score -= 0.5;
   }
 
   if (/web[- ]?dl|webrip/i.test(filename)) score += 0.25;
@@ -264,7 +321,15 @@ export function encodeTorrentTarget(candidate: TorrentCandidate): string {
   ).toString("base64url");
 }
 
-export function torrentSources(streams: AddonStreamLike[]): StreamSource[] {
+export interface TorrentSourcesOptions {
+  /** Episode or movie length, used to estimate the release bitrate. */
+  runtimeSeconds?: number | null;
+}
+
+export function torrentSources(
+  streams: AddonStreamLike[],
+  options: TorrentSourcesOptions = {},
+): StreamSource[] {
   const seen = new Set<string>();
   const candidates: Array<{ candidate: TorrentCandidate; stream: AddonStreamLike }> = [];
 
@@ -295,6 +360,7 @@ export function torrentSources(streams: AddonStreamLike[]): StreamSource[] {
       sizeBytes: sizeBytesOf(title),
       source: sourceOf(title),
       languages: languagesOf(title),
+      runtimeSeconds: options.runtimeSeconds ?? null,
     };
 
     if (!VIDEO_RE.test(filename) && !stream.behaviorHints?.filename) continue;

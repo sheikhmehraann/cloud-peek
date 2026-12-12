@@ -69,7 +69,18 @@ export function remuxToFragmentedMp4(
     "-hide_banner",
     "-loglevel",
     "error",
-    ...(options.realtime === false ? [] : ["-re"]),
+    // VOD must buffer ahead of playback. Pacing the input with `-re` capped
+    // output at 1x, so a two-second network hiccup drained the buffer and
+    // stalled the player; read as fast as the swarm allows instead.
+    ...(options.realtime === true ? ["-re"] : []),
+    // Probe just enough to identify the streams. The default 5 s / 5 MB
+    // analysis delays the first byte of a remux, especially on a cold swarm.
+    "-analyzeduration",
+    "0",
+    "-probesize",
+    "1500000",
+    "-fflags",
+    "+genpts",
     "-i",
     "pipe:0",
     "-map",

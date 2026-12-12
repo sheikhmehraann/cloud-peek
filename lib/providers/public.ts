@@ -65,8 +65,15 @@ export function findEpisode(
   episodeNumber?: number,
 ): Episode | null {
   if (!details.seasons || details.seasons.length === 0) return null;
-  let season = details.seasons.find((entry) => entry.number === seasonNumber);
-  if (!season) season = details.seasons[0];
+  // Cinemeta lists "Specials" as season 0, so a POST without a season used to
+  // resolve to a making-of clip and return almost no torrents. Default to the
+  // first real season, and only fall back to specials when nothing else exists.
+  const season =
+    (seasonNumber !== undefined
+      ? details.seasons.find((entry) => entry.number === seasonNumber)
+      : undefined) ??
+    details.seasons.find((entry) => entry.number > 0) ??
+    details.seasons[0];
   if (!season || season.episodes.length === 0) return null;
   const episode = season.episodes.find((entry) => entry.number === episodeNumber) ?? season.episodes[0];
   return episode ?? null;

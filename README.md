@@ -19,16 +19,23 @@ live GCP project — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the guarde
 - **Worldwide catalogue** — every movie and series in the IMDb catalogue through the open Stremio
   addon protocol. Cinemeta supplies posters, ratings and episodes; Torrentio supplies playable
   sources in every language; OpenSubtitles v3 supplies subtitles. All three are installed and
-  enabled on first run, and any other addon manifest URL can be added from Settings.
+  enabled on first run, and any other addon manifest URL can be added from Settings. The home page
+  mixes six catalogue-wide shelves (popular, new and top rated, movies and series) with thirteen
+  genre shelves, 24 titles each, instead of a single small page.
 - **Real playback** — MP4 torrents stream straight to the browser with Range seeking. MKV and AVI
   releases are remuxed to fragmented MP4 on the fly: video is copied untouched and audio is
-  converted to AAC, so Chromium and Safari can play them. The torrent engine caches pieces in
-  `.data/torrents` and also plays HLS and direct addon streams.
+  converted to AAC, so Chromium and Safari can play them. The torrent engine caches pieces in the
+  OS cache directory (`%LOCALAPPDATA%\CloudPeek\torrents` on Windows) and also plays HLS, DASH and
+  direct addon streams. When a title has a TMDB match, Vidlink supplies a direct DASH stream as a
+  fallback for cold swarms; its manifest and segments are proxied with the CDN cookie the browser
+  cannot send.
 - **Buffering protection** — releases are scored for real streamability, not just resolution:
-  lean H.264 MP4s with healthy swarms rank above huge remuxes and HEVC/HDR files. The watch page
-  pre-warms the top two sources in parallel, Range responses are capped at 8 MB and the next 8 MB
-  is fetched ahead, and the player automatically fails over to the next ranked release when a
-  stream stalls or errors.
+  live AVC releases rank above HEVC/HDR files even when the HEVC copy is an MP4, dead swarms are
+  pushed to the bottom, and size is weighed against the bitrate the target quality needs. The
+  watch page pre-warms the top-ranked source, Range responses are capped at 8 MB, the next 8 MB is
+  fetched only after the current chunk completes, and the player fails over to the next ranked
+  release after 15–25 seconds without progress, resumes at the same position and watches for
+  streams that stop advancing without firing `waiting`.
 - **Liquid Glass interface** — Apple-style frosted surfaces with real backdrop blur, a specular
   rim, a floating capsule navigation and an iOS-style bottom dock on phones, a full-bleed hero,
   rating pills and a frosted player control deck.
@@ -45,14 +52,15 @@ live GCP project — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the guarde
   searchable and paginated, and the Repositories tab accepts CloudStream Pro short codes such as
   `864` as well as one-click **Add all** / **Add 6 defaults**.
 - **Search** — fan-out search across enabled providers with type filters, pagination and
-  round-robin result merging.
+  relevance merging: exact and prefix title matches rank first, the worldwide catalogue outranks
+  archive duplicates, and results are de-duplicated across providers.
 - **Details** — movies and multi-season series, episode lists, posters, metadata, cast, genres,
   ratings and runtime.
-- **Playback** — signed media proxy with Range support, HLS playlist rewriting, SSRF protection,
-  provider host allowlists and SRT→WebVTT subtitle conversion.
-- **Player** — custom React player built on `<video>` + `hls.js`, keyboard shortcuts, quality and
-  source selection, subtitle tracks, resume prompt, autoplay-next episode, fullscreen and
-  Picture-in-Picture.
+- **Playback** — signed media proxy with Range support, HLS playlist rewriting, DASH manifest and
+  segment rewriting, SSRF protection, provider host allowlists and SRT→WebVTT subtitle conversion.
+- **Player** — custom React player built on `<video>` + `hls.js` + `dash.js`, keyboard shortcuts,
+  quality and source selection, subtitle tracks, resume prompt, autoplay-next episode, fullscreen
+  and Picture-in-Picture.
 - **Library** — anonymous profile cookie with watch history, continue watching, favourites,
   progress restore, per-entry removal and profile reset.
 - **Admin controls** — enable/disable providers, install/uninstall plugins, sync and add
@@ -96,6 +104,30 @@ npm run start:local
 > If you open the dev server through `127.0.0.1` or a LAN address, Cloud Peek automatically allows
 > those origins so React hydrates correctly. Production builds are not affected.
 
+### Run permanently on Windows
+
+`npm run start:local` stops when its terminal closes. To keep Cloud Peek running in the background
+at sign-in, register it as a Windows scheduled task once:
+
+```powershell
+npm run install:service
+```
+
+That registers the `CloudPeek` task, starts it immediately, and points it at
+`scripts/local-service.ps1`, which restarts the server if it ever exits. Logs are written to
+`.data/logs/server.log`. The site stays at <http://localhost:3000>, the SQLite library and torrent
+cache survive restarts in `.data/`, and the task survives reboots.
+
+```powershell
+Get-ScheduledTask CloudPeek                     # check status
+Stop-ScheduledTask CloudPeek                    # stop
+Start-ScheduledTask CloudPeek                   # start again
+Unregister-ScheduledTask CloudPeek -Confirm:$false   # remove autostart
+```
+
+Run `npm run serve:local` instead if you want the same supervised loop attached to a visible
+terminal session.
+
 Run the live feature check against any running instance:
 
 ```bash
@@ -112,7 +144,7 @@ npm run smoke -- --base http://localhost:3000
 | `SQLITE_PATH` | No | Overrides the SQLite file path. |
 | `ADMIN_TOKEN` | Production | When set, all provider/plugin/repository mutations require `x-admin-token`. |
 | `FFMPEG_PATH` | No | Path to an ffmpeg binary for MKV remuxing. Defaults to `ffmpeg-static`, then `.tools/ffmpeg`, then `ffmpeg` on `PATH`. |
-| `TORRENT_PATH` | No | Where the torrent engine caches pieces. Defaults to `.data/torrents`. |
+| `TORRENT_PATH` | No | Where the torrent engine caches pieces. Defaults to the OS cache directory (`%LOCALAPPDATA%\CloudPeek\torrents`, `~/Library/Caches/CloudPeek/torrents` or `~/.cache/cloudpeek/torrents`). Keep it outside the repository. |
 | `TORRENT_DISABLE` | No | Set `true` to disable the torrent engine and expose only direct/HLS addon streams. |
 | `COMMUNITY_AUTO_IMPORT` | No | Set `false` to stop importing the official CloudStream repository index on first visit. Default `true`. |
 | `COMMUNITY_AUTO_SYNC` | No | Set `false` to stop the background catalogue sync. Default `true`. |
@@ -126,6 +158,8 @@ Never commit `.env`. `.data/` and `.env` are gitignored.
 ```bash
 npm run dev              # development server with hot reload
 npm run start:local      # build (once) + start production + open browser
+npm run serve:local      # supervised local server (restarts on exit)
+npm run install:service  # Windows: start automatically at sign-in
 npm run build            # production build (standalone output)
 npm start                # start an existing standalone build
 npm run smoke            # live feature check against a running instance

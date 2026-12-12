@@ -13,6 +13,7 @@ import {
 } from "@/lib/addons/client";
 import { getEnabledAddons, ensureDefaultAddons, type InstalledAddon } from "@/lib/addons/registry";
 import { addonHasResource, type AddonCatalog } from "@/lib/addons/schema";
+import { resolveVidlinkPlayback } from "@/lib/providers/vidlink";
 import {
   decodeStremioItem,
   directSources,
@@ -43,8 +44,17 @@ import type {
  * from Settings.
  */
 
-const MAX_SHELF_ITEMS = 18;
-const HOME_GENRES = ["Action", "Comedy", "Drama", "Sci-Fi", "Horror", "Animation", "Documentary"];
+const MAX_SHELF_ITEMS = 24;
+const MOVIE_GENRES = [
+  "Action",
+  "Comedy",
+  "Drama",
+  "Sci-Fi",
+  "Horror",
+  "Animation",
+  "Documentary",
+];
+const SERIES_GENRES = ["Crime", "Mystery", "Comedy", "Drama", "Sci-Fi", "Animation"];
 
 const homeCache = new TtlCache<string, ProviderHome>(15 * 60 * 1000, 8);
 const searchCache = new TtlCache<string, SearchResultPage>(3 * 60 * 1000, 200);
@@ -118,46 +128,61 @@ async function loadHome(): Promise<ProviderHome> {
   }
 
   const primary = refs.find((ref) => ref.addon.manifest.id.includes("cinemeta")) ?? refs[0];
-  const genreOptions = primary.catalog.genres ?? [];
+  const primaryUrl = primary.addon.url;
+
+  function catalogFor(type: "movie" | "series", id: string): CatalogRef | undefined {
+    return (
+      refs.find(
+        (ref) =>
+          ref.addon.url === primaryUrl && ref.catalog.type === type && ref.catalog.id === id,
+      ) ?? refs.find((ref) => ref.catalog.type === type && ref.catalog.id === id)
+    );
+  }
 
   type Task = { title: string; run: () => Promise<MediaSummary[]> };
-  const tasks: Task[] = [
-    {
-      title: "Popular movies",
-      run: async () => {
-        const page = await fetchCatalog(primary.addon.url, "movie", primary.catalog.id, {});
-        return page.metas
-          .slice(0, MAX_SHELF_ITEMS)
-          .map((meta) => summaryFromMeta(meta, "movie"));
-      },
-    },
-    {
-      title: "Popular series",
-      run: async () => {
-        const seriesRef =
-          refs.find(
-            (ref) => ref.catalog.type === "series" && ref.addon.url === primary.addon.url,
-          ) ?? refs.find((ref) => ref.catalog.type === "series");
-        if (!seriesRef) return [];
-        const page = await fetchCatalog(seriesRef.addon.url, "series", seriesRef.catalog.id, {});
-        return page.metas
-          .slice(0, MAX_SHELF_ITEMS)
-          .map((meta) => summaryFromMeta(meta, "series"));
-      },
-    },
-  ];
+  const tasks: Task[] = [];
 
-  for (const genre of HOME_GENRES) {
-    if (genreOptions.length > 0 && !genreOptions.includes(genre)) continue;
+  function addShelf(
+    title: string,
+    type: "movie" | "series",
+    ref: CatalogRef | undefined,
+    genre?: string,
+  ) {
+    if (!ref) return;
     tasks.push({
-      title: `${genre} movies`,
+      title,
       run: async () => {
-        const page = await fetchCatalog(primary.addon.url, "movie", primary.catalog.id, { genre });
+        const page = await fetchCatalog(ref.addon.url, type, ref.catalog.id, genre ? { genre } : {});
         return page.metas
           .slice(0, MAX_SHELF_ITEMS)
-          .map((meta) => summaryFromMeta(meta, "movie"));
+          .map((meta) => summaryFromMeta(meta, type));
       },
     });
+  }
+
+  const movieTop = catalogFor("movie", primary.catalog.id) ?? primary;
+  const seriesTop = catalogFor("series", primary.catalog.id);
+
+  // Six catalogue-wide shelves, then per-genre shelves for both movies and
+  // series. The old page only exposed 18 titles per shelf and seven movie
+  // genres, which made most of the worldwide catalogue look missing.
+  addShelf("Popular movies", "movie", movieTop);
+  addShelf("Popular series", "series", seriesTop);
+  addShelf("New movies", "movie", catalogFor("movie", "year"));
+  addShelf("New series", "series", catalogFor("series", "year"));
+  addShelf("Top rated movies", "movie", catalogFor("movie", "imdbRating"));
+  addShelf("Top rated series", "series", catalogFor("series", "imdbRating"));
+
+  const movieGenreOptions = new Set(movieTop.catalog.genres ?? []);
+  const seriesGenreOptions = new Set(seriesTop?.catalog.genres ?? []);
+
+  for (const genre of MOVIE_GENRES) {
+    if (movieGenreOptions.size > 0 && !movieGenreOptions.has(genre)) continue;
+    addShelf(`${genre} movies`, "movie", movieTop, genre);
+  }
+  for (const genre of SERIES_GENRES) {
+    if (seriesGenreOptions.size > 0 && !seriesGenreOptions.has(genre)) continue;
+    addShelf(`${genre} series`, "series", seriesTop, genre);
   }
 
   const results = await Promise.allSettled(tasks.map((task) => task.run()));
@@ -285,6 +310,7 @@ async function loadDetails(itemId: string): Promise<MediaDetails> {
     seasons,
     trailerUrl: null,
     imdbId: decoded.imdb,
+    tmdbId: Number.parseInt(String(meta.moviedb_id ?? ""), 10) || null,
   };
 }
 
@@ -303,7 +329,7 @@ async function loadStreams(details: MediaDetails, episode?: Episode): Promise<Re
       ? `${decoded.imdb}:${episode.season}:${episode.number}`
       : decoded.imdb;
 
-  const [streamResults, subtitleResults] = await Promise.all([
+  const [streamResults, subtitleResults, vidlink] = await Promise.all([
     Promise.allSettled(
       streamAddons(addons)
         .filter((addon) => addonSupportsType(addon, details.type))
@@ -314,6 +340,15 @@ async function loadStreams(details: MediaDetails, episode?: Episode): Promise<Re
         .filter((addon) => addonSupportsType(addon, details.type))
         .map((addon) => fetchSubtitles(addon.url, details.type, streamId)),
     ),
+    // Vidlink's adaptive manifest starts fast but is HEVC and capped at the
+    // resolution its edge serves, so it rides behind probed torrents and acts
+    // as the fallback when a swarm is cold or a release will not buffer.
+    resolveVidlinkPlayback({
+      tmdbId: details.tmdbId,
+      type: details.type,
+      season: episode?.season,
+      episode: episode?.number,
+    }),
   ]);
 
   const rawStreams: AddonStream[] = [];
@@ -324,22 +359,58 @@ async function loadStreams(details: MediaDetails, episode?: Episode): Promise<Re
   // Torrentio returns 300+ near-duplicate releases for popular titles. Keep
   // the best-ranked ones so the player starts fast and the quality menu stays
   // usable; direct addon streams are few and always kept.
-  const sources = [...directSources(rawStreams), ...torrentSources(rawStreams).slice(0, 40)];
+  const runtimeSeconds =
+    episode?.durationSeconds ??
+    (details.runtimeMinutes ? details.runtimeMinutes * 60 : null);
+  const sources = [
+    ...(vidlink
+      ? [
+          {
+            id: stableId(["vidlink", details.itemId, episode ? `${episode.season}:${episode.number}` : "movie"]),
+            url: vidlink.url,
+            quality: vidlink.quality,
+            label: `Vidlink · ${vidlink.quality} · HTTP`,
+            type: vidlink.url.includes("/api/vidlink") ? ("dash" as const) : ("mp4" as const),
+            kind: "http" as const,
+            note: "Direct HTTP stream",
+          },
+        ]
+      : []),
+    ...directSources(rawStreams),
+    ...torrentSources(rawStreams, { runtimeSeconds }).slice(0, 40),
+  ];
   if (sources.length === 0) {
     throw new ProviderError(
       "No source addon returned a stream for this title. Install or enable a stream addon in Settings.",
     );
   }
 
-  const subtitles: SubtitleSource[] = [];
+  const subtitleCandidates: SubtitleSource[] = [];
   const seenSubtitles = new Set<string>();
+  // Vidlink captions carry display names ("English", "Español"), Stremio
+  // subtitles carry ISO codes, so both forms have to rank the same way.
   const languageRank = (lang: string | undefined): number => {
-    if (!lang) return 50;
-    if (/^(en|eng)$/i.test(lang)) return 0;
-    if (/^(hi|hin)$/i.test(lang)) return 1;
-    if (/^(ur|urd)$/i.test(lang)) return 2;
+    const value = (lang ?? "").trim().toLowerCase();
+    if (!value) return 50;
+    if (/^(en|eng|english)$/.test(value)) return 0;
+    if (/^(hi|hin|hindi)$/.test(value)) return 1;
+    if (/^(ur|urd|urdu)$/.test(value)) return 2;
     return 10;
   };
+
+  for (const caption of vidlink?.captions ?? []) {
+    if (!caption.url || seenSubtitles.has(caption.url)) continue;
+    seenSubtitles.add(caption.url);
+    subtitleCandidates.push({
+      id: stableId(["vidlink-subtitle", caption.url]),
+      url: caption.url,
+      label: caption.label,
+      language: caption.language,
+      format: caption.format,
+      default: false,
+    });
+  }
+
   const subtitleEntries = subtitleResults
     .flatMap((result) => (result.status === "fulfilled" ? result.value : []))
     .sort((a, b) => languageRank(a.lang) - languageRank(b.lang));
@@ -347,16 +418,25 @@ async function loadStreams(details: MediaDetails, episode?: Episode): Promise<Re
   for (const subtitle of subtitleEntries) {
     if (!subtitle.url || seenSubtitles.has(subtitle.url)) continue;
     seenSubtitles.add(subtitle.url);
-    subtitles.push({
+    subtitleCandidates.push({
       id: stableId(["stremio-subtitle", subtitle.id, subtitle.url]),
       url: subtitle.url,
       label: subtitle.name?.trim() || subtitle.lang?.toUpperCase() || "Subtitle",
       language: subtitle.lang || "en",
       format: "vtt",
-      default: subtitles.length === 0 && /^(en|eng)$/i.test(subtitle.lang ?? ""),
+      default: false,
     });
-    if (subtitles.length >= 20) break;
   }
+
+  // Menu order, not download order: English first, then Hindi and Urdu, with
+  // the rest alphabetical by label so a 16-language list stays usable.
+  const subtitles = subtitleCandidates
+    .sort(
+      (a, b) =>
+        languageRank(a.language) - languageRank(b.language) ||
+        a.label.localeCompare(b.label),
+    )
+    .slice(0, 24);
 
   return { sources, subtitles };
 }

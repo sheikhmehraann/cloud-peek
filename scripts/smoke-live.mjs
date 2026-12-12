@@ -147,10 +147,65 @@ async function main() {
       "worldwide sources are signed",
       worldwideStreams.sources.every(
         (source) =>
-          source.url.startsWith("/api/torrent?token=") || source.url.startsWith("/api/stream?token="),
+          source.url.startsWith("/api/torrent?token=") ||
+          source.url.startsWith("/api/stream?token=") ||
+          source.url.startsWith("/api/vidlink?token="),
       ),
       worldwideStreams.sources[0]?.quality ?? "none",
     );
+
+    let vidlinkSource = worldwideStreams.sources.find((source) =>
+      source.url.startsWith("/api/vidlink?token="),
+    );
+    if (!vidlinkSource) {
+      // Vidlink has no HTTP stream for every title; sample a title that does
+      // rather than leaving the DASH proxy untested.
+      const fallback = await json("/api/search?q=Inception&type=movie&page=1", {}, 120_000);
+      const fallbackItem = fallback.items.find(
+        (item) => item.provider.id === "stremio" && item.title === "Inception",
+      );
+      if (fallbackItem) {
+        const fallbackStreams = await json(
+          `/api/streams?key=${encodeURIComponent(fallbackItem.key)}`,
+          {},
+          180_000,
+        );
+        vidlinkSource = fallbackStreams.sources.find((source) =>
+          source.url.startsWith("/api/vidlink?token="),
+        );
+      }
+    }
+    if (!vidlinkSource) {
+      skip("vidlink DASH proxy", "no HTTP stream for the sampled titles");
+    } else {
+      try {
+        const manifest = await call(vidlinkSource.url, {}, 120_000);
+        const xml = await manifest.text();
+        const init = /initialization="([^"]+)"/.exec(xml)?.[1]?.replace(/&amp;/g, "&");
+        record(
+          "vidlink DASH manifest",
+          manifest.ok &&
+            (manifest.headers.get("content-type") ?? "").includes("dash+xml") &&
+            xml.includes("<SegmentTemplate"),
+          `HTTP ${manifest.status}, ${xml.length} bytes`,
+        );
+        const representation = /<Representation[^>]*id="([^"]+)"/.exec(xml)?.[1];
+        if (init && representation) {
+          const segmentPath = init.replace(/\$RepresentationID\$/g, representation);
+          const segment = await call(segmentPath, { headers: { range: "bytes=0-511" } }, 120_000);
+          const bytes = Buffer.from(await segment.arrayBuffer());
+          record(
+            "vidlink DASH segment",
+            (segment.status === 200 || segment.status === 206) && bytes.length > 0,
+            `HTTP ${segment.status}, ${bytes.length} bytes`,
+          );
+        } else {
+          skip("vidlink DASH segment", "manifest has no SegmentTemplate");
+        }
+      } catch (error) {
+        record("vidlink DASH proxy", false, error instanceof Error ? error.message : String(error));
+      }
+    }
 
     if (process.env.SMOKE_TORRENT === "1") {
       const torrentSource = worldwideStreams.sources.find(
@@ -348,7 +403,11 @@ async function main() {
       method: "POST",
       body: JSON.stringify({ id: official.id }),
     });
-    record("repository sync", sync.ok, `HTTP ${sync.status}`);
+    if (health.adminProtected && !ADMIN) {
+      skip("repository sync", "ADMIN_TOKEN is set; run with ADMIN_TOKEN=... to test it");
+    } else {
+      record("repository sync", sync.ok, `HTTP ${sync.status}`);
+    }
   }
 
   // ---- provider toggle (needs the admin token when protected) -------------

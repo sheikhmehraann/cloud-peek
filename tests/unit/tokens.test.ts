@@ -39,6 +39,27 @@ describe("media tokens", () => {
     expect(verifyMediaToken(token).ok).toBe(false);
   });
 
+  it("round-trips upstream headers inside the signature", () => {
+    const token = signMediaToken(url, "vidlink", "stream", 3600, [], {
+      cookie: "Edge-Cache-Cookie=a:b:c",
+      authorization: "Bearer should-be-dropped",
+    });
+    const result = verifyMediaToken(token, "stream");
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.payload.x).toEqual({ cookie: "Edge-Cache-Cookie=a:b:c" });
+    }
+  });
+
+  it("rejects a token carrying a disallowed header", () => {
+    const token = signMediaToken(url, "vidlink", "stream");
+    const [payload, signature] = token.split(".");
+    const decoded = JSON.parse(Buffer.from(payload, "base64url").toString());
+    decoded.x = { authorization: "Bearer forged" };
+    const forged = `${Buffer.from(JSON.stringify(decoded)).toString("base64url")}.${signature}`;
+    expect(verifyMediaToken(forged).ok).toBe(false);
+  });
+
   it("rejects an oversized expiry", () => {
     const token = signMediaToken(url, "internet-archive", "stream", 60 * 60 * 48);
     expect(verifyMediaToken(token).ok).toBe(false);

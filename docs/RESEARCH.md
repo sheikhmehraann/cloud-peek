@@ -174,24 +174,69 @@ first run, and the Settings page installs, toggles and removes any other addon U
 
 Torrent results are resolved server-side:
 
-1. Torrentio entries are ranked by a streaming score: browser-native MP4 and H.264 releases score
-   highest, HEVC/HDR and CAM rips are demoted, and file size is weighed against the bitrate the
+1. Torrentio entries are ranked by a streaming score: live AVC releases score highest because the
+   video stream can be copied untouched, HEVC/HDR and CAM rips are demoted even inside an MP4
+   container, swarm size dominates dead releases, and file size is weighed against the bitrate the
    target quality needs so a 60 GB remux cannot outrank a lean 1080p release.
 2. The winner's `infoHash`, `fileIdx` and trackers are packed into a signed token and exposed as
    `/api/torrent?token=…`; raw magnets never reach the client.
-3. `torrent-stream` joins the swarm and caches pieces under `.data/torrents`. MP4/M4V/WebM files
+3. `torrent-stream` joins the swarm and caches pieces in the OS cache directory. MP4/M4V/WebM files
    are served with HTTP Range support.
 4. MKV/AVI files are piped through ffmpeg (`-c:v copy`, audio to AAC, fragmented MP4), which
    preserves quality and keeps CPU cost low while making the stream playable in every browser.
-5. Range responses are capped at 8 MB and the following 8 MB is prefetched, so the player gets
-   regular progress and the next request is usually already on disk. No unbounded response can
-   pin a stalled read.
-6. Opening a watch page pre-warms the two highest-ranked torrents in parallel, so the first play
-   is faster and an automatic failover lands on a warm swarm. The engine releases idle swarms
-   after fifteen minutes.
-7. The player watches for stalls and media errors: after 15 seconds without progress (40 seconds
+5. Range responses are capped at 8 MB and the following 8 MB is prefetched only after the current
+   response completes, so read-ahead never steals bandwidth from the chunk the viewer is waiting
+   for. No unbounded response can pin a stalled read.
+6. Opening a watch page pre-warms the highest-ranked torrent, so the first play is faster; the
+   health probe has already pulled its opening pieces. The engine releases idle swarms
+   after thirty minutes and keeps at most ten active swarms, because every probed release holds a
+   swarm open for the five minutes its health result stays valid.
+7. The player watches for stalls and media errors: after 15 seconds without progress (25 seconds
    on a cold start) it moves to the next ranked release, keeps the current position and resumes
-   automatically when the new release has data.
+   automatically when the new release has data. A separate watchdog catches streams that stop
+   advancing without firing `waiting`.
+
+The home page builds six catalogue-wide shelves from the addon manifest (`top`, `year` and
+`imdbRating` for movies and series) plus thirteen genre shelves, 24 titles each. Without a season
+in the URL, series playback resolves to the first real season: Cinemeta exposes "Specials" as
+season 0, and defaulting to it returned almost no torrents. Merged search results are ranked by
+title relevance instead of round-robin interleaving, then de-duplicated across providers.
+
+## Vidlink direct HTTP streams
+
+Torrent failure is the common case on a cold or dead swarm, so the worldwide provider also asks
+Vidlink for a direct HTTP stream whenever Cinemeta supplies a TMDB id:
+
+1. `GET https://enc-dec.app/api/enc-vidlink?text={tmdbId}` returns the obfuscated id the Vidlink
+   player uses. It is cached for thirty minutes per id.
+2. `GET https://vidlink.pro/api/b/movie/{id}?multiLang=0` (or `/api/b/tv/{id}/{season}/{episode}`)
+   with `x-playback-environment: dash-hevc` returns `stream.playlist` (an MPD), a
+   `stream.playlistHeaders.Cookie` and a caption list. Every other value of that header returns a
+   decoy `stream.qualities` ladder whose hosts (`www.fzmovies.cms`) do not resolve, so the resolver
+   only accepts responses that carry a real `.mpd` plus the edge cookie.
+3. The MPD lives on `*.hakunaymatata.com` and answers 403 without `Edge-Cache-Cookie`, which a
+   browser cannot attach to a media request. The playlist URL and the cookie therefore travel inside
+   one HMAC-signed media token (`x` field) to `/api/vidlink`; the token is the only way either value
+   can reach the CDN, and the route refuses any host outside `hakunaymatata.com`.
+4. The route fetches the manifest server-side, rewrites every `SegmentTemplate` (both
+   `initialization` and `media`) into signed same-origin URLs that carry `$RepresentationID$` and
+   `$Number%05d$` as query parameters, substitutes those parameters per segment request, and streams
+   the CDN bytes back with Range passthrough. Templates using `$Time$` or `$Bandwidth$` are rejected
+   instead of being rewritten into links that cannot resolve.
+5. The player attaches the result with `dash.js`. The free edge currently serves a 480p HEVC ladder,
+   so the source sits behind probed torrents: HEVC decoding depends on the browser and the OS codec
+   bundle, and a decode failure fails over to the next ranked release instead of stopping playback.
+6. Captions (`.srt`) go through `/api/subtitle`, which proxies them and converts to WebVTT, so the
+   CDN's CORS policy never matters.
+
+## Running permanently on Windows
+
+`scripts/local-service.ps1` is a supervised loop: it starts the production server, restarts it
+five seconds after any exit, and refuses to start a second copy when `/api/health` already
+answers. `scripts/install-local-service.ps1` registers it as the `CloudPeek` scheduled task at
+sign-in with an unlimited execution window, so the site survives terminal closes and reboots.
+Logs go to `.data/logs/server.log`. Torrent pieces live in the OS cache directory rather than the
+repository because tracing multi-gigabyte sparse files during `next build` crashed the build.
 
 ## Liquid Glass interface
 

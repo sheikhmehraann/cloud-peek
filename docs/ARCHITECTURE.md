@@ -9,11 +9,12 @@ a small SQL adapter so the same code runs on SQLite locally and PostgreSQL in pr
 ```
 Browser
   │  React UI (App Router, client components)
-  │  <video> + hls.js
+  │  <video> + hls.js + dash.js
   ▼
 Next.js server
   ├── /api/home, /search, /media, /streams     provider aggregation
   ├── /api/stream, /subtitle                   signed media proxy
+  ├── /api/torrent, /vidlink                   torrent and DASH streaming
   ├── /api/library/*                           profile history/favourites
   ├── /api/providers, /plugins, /repositories  admin management
   └── /api/health, /settings                   diagnostics
@@ -23,6 +24,8 @@ Next.js server
         ├── Wikimedia Commons API
         ├── NASA images API
         ├── TED web pages (__NEXT_DATA__)
+        ├── Stremio addons (Cinemeta, Torrentio, OpenSubtitles)
+        ├── Vidlink direct HTTP streams
         └── installed web plugins (node:vm)
 ```
 
@@ -64,9 +67,9 @@ Saved progress for the exact profile/media/season/episode is included in the pla
 
 `lib/media/proxy.ts` and `lib/media/tokens.ts` implement:
 
-- HMAC-SHA256 tokens with payload `{ v, u, p, k, exp, h }` (version, upstream URL, provider id,
-  kind, expiry, host allowlist).
-- Maximum token lifetime of 24 hours; default 1 hour.
+- HMAC-SHA256 tokens with payload `{ v, u, p, k, exp, h, x }` (version, upstream URL, provider id,
+  kind, expiry, host allowlist, upstream headers).
+- Maximum token lifetime of 24 hours; default 4 hours.
 - Constant-time signature comparison.
 - Rejection of non-HTTP(S), credentialed and private/link-local targets.
 - DNS resolution checks for private, loopback, link-local, CGNAT and unique-local ranges on every
@@ -76,6 +79,9 @@ Saved progress for the exact profile/media/season/episode is included in the pla
 - HLS playlist rewriting: segment URIs, variant playlists, `EXT-X-KEY`, `EXT-X-MAP`,
   `EXT-X-MEDIA` and `EXT-X-I-FRAME-STREAM-INF` are rewritten through the proxy; `data:` URIs are
   left alone.
+- DASH manifest rewriting in `/api/vidlink`: `SegmentTemplate` init and media templates are signed
+  into same-origin URLs, `$RepresentationID$`/`$Number` are substituted per segment request and the
+  CDN cookie travels inside the signed token, never in the query string.
 - Subtitle decoding (UTF-8, UTF-16LE/BE with BOM) and SRT→WebVTT conversion.
 
 ## Providers

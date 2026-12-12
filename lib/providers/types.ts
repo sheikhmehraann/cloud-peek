@@ -55,6 +55,8 @@ export interface MediaDetails extends MediaSummary {
   trailerUrl?: string | null;
   /** IMDb id when the provider is catalogue-backed. */
   imdbId?: string | null;
+  /** TMDB id, used by the HTTP stream resolvers. Never sent to clients. */
+  tmdbId?: number | null;
   /** Opaque, server-side payload used to resolve streams. Never sent to clients. */
   streamData?: string;
 }
@@ -64,7 +66,7 @@ export interface StreamSource {
   url: string;
   quality: string;
   label: string;
-  type: "mp4" | "webm" | "hls";
+  type: "mp4" | "webm" | "hls" | "dash";
   /** `torrent` sources carry an encoded torrent target instead of a URL. */
   kind?: "http" | "torrent";
   /** File name or extra source note shown in the player. */

@@ -20,6 +20,12 @@ const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   reactStrictMode: true,
+  // Runtime data (SQLite, logs, leftover caches) must never be traced into the
+  // standalone bundle; tracing a multi-gigabyte sparse torrent file used to
+  // crash the production build.
+  outputFileTracingExcludes: {
+    "*": [".data/**", "test-results/**", "playwright-report/**"],
+  },
   serverExternalPackages: ["pg", "torrent-stream", "ffmpeg-static"],
   allowedDevOrigins: developmentOrigins(),
   experimental: {

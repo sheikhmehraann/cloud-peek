@@ -35,8 +35,15 @@ function contentTypeFor(name: string): string {
   return "video/mp4";
 }
 
-function nodeStreamToWeb(stream: Readable, signal: AbortSignal): ReadableStream<Uint8Array> {
+function nodeStreamToWeb(
+  stream: Readable,
+  signal: AbortSignal,
+  onDone?: () => void,
+): ReadableStream<Uint8Array> {
   const web = Readable.toWeb(stream) as unknown as ReadableStream<Uint8Array>;
+  if (onDone) {
+    stream.once("end", onDone);
+  }
   signal.addEventListener(
     "abort",
     () => {
@@ -87,6 +94,10 @@ export async function GET(request: Request) {
         headers: {
           ...CORS_HEADERS,
           "content-type": "video/mp4",
+          // The remux is a live fragmented MP4, not the original byte layout,
+          // so byte ranges cannot map onto it. Telling the browser that keeps
+          // it from spawning competing remuxes when the viewer seeks.
+          "accept-ranges": "none",
           "cache-control": "private, max-age=3600",
           "x-accel-buffering": "no",
         },
@@ -102,16 +113,20 @@ export async function GET(request: Request) {
     const stream = readTorrentFile(opened.file, start, end);
     const length = end - start + 1;
 
-    if (end < requestedEnd) {
+    // Only read ahead once this response has fully reached the browser. Doing
+    // it earlier splits the swarm's bandwidth with the chunk the viewer is
+    // waiting for and makes first play slower, not faster.
+    const readAhead = () => {
+      if (end >= requestedEnd) return;
       prefetchTorrentRange(
         opened.file,
         opened.infoHash,
         end + 1,
         Math.min(PREFETCH_BYTES, requestedEnd - end),
       );
-    }
+    };
 
-    return new Response(nodeStreamToWeb(stream, request.signal), {
+    return new Response(nodeStreamToWeb(stream, request.signal, readAhead), {
       status: range ? 206 : 200,
       headers: {
         ...CORS_HEADERS,

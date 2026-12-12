@@ -97,7 +97,7 @@ export function VideoPlayer({
   const switchSource = useCallback(
     (reason: "stall" | "error"): boolean => {
       const next = sourceIndexRef.current + 1;
-      if (next >= sources.length || autoSwitches.current >= 4) return false;
+      if (next >= sources.length || autoSwitches.current >= 8) return false;
       autoSwitches.current += 1;
       const video = videoRef.current;
       resumeTime.current = video?.currentTime ?? resumeTime.current;
@@ -144,13 +144,31 @@ export function VideoPlayer({
 
     let disposed = false;
     let hls: HlsType | null = null;
+    let dash: { destroy: () => void } | null = null;
     let networkRetries = 0;
     setError(null);
     setWaiting(true);
     setEnded(false);
 
     const attach = async () => {
-      if (activeSource.type === "hls") {
+      if (activeSource.type === "dash") {
+        // MPEG-DASH has no native media-element support in Chromium; dash.js
+        // drives MSE and requests every segment through the signed proxy.
+        const { MediaPlayer } = await import("dashjs");
+        if (disposed) return;
+        const player = MediaPlayer().create();
+        dash = player;
+        player.on(MediaPlayer.events.ERROR, () => {
+          if (disposed) return;
+          setWaiting(false);
+          if (!switchSource("error")) {
+            setError(
+              "This DASH source failed. HEVC playback depends on the browser and OS codecs — try another release.",
+            );
+          }
+        });
+        player.initialize(video, activeSource.url, false);
+      } else if (activeSource.type === "hls") {
         const nativeHls = video.canPlayType("application/vnd.apple.mpegurl");
         if (nativeHls) {
           video.src = activeSource.url;
@@ -221,11 +239,61 @@ export function VideoPlayer({
       disposed = true;
       video.removeEventListener("canplay", maybeAutoplay);
       if (hls) hls.destroy();
+      if (dash) dash.destroy();
       videoElement.pause();
       videoElement.removeAttribute("src");
       videoElement.load();
     };
-  }, [activeSource]);
+  }, [activeSource, switchSource]);
+
+  // A source can fail before it ever fires `waiting` (and the next source may
+  // never autoplay because playback was paused by the previous failure). Give
+  // every source an explicit load deadline once the viewer has pressed play:
+  // if no media data arrives in time, move on instead of leaving a frozen
+  // "Connecting" screen forever.
+  useEffect(() => {
+    if (!started || !activeSource) return;
+    const video = videoRef.current;
+    if (!video) return;
+
+    const predicted = activeSource.startupSeconds;
+    const deadline =
+      predicted === undefined
+        ? 7_000
+        : predicted > 100
+          ? 4_000
+          : Math.min(20_000, Math.max(6_000, predicted * 1000 + 4_000));
+
+    let cleared = false;
+    const cleanup = () => {
+      window.clearTimeout(timer);
+      video.removeEventListener("loadeddata", clear);
+      video.removeEventListener("canplay", clear);
+      video.removeEventListener("playing", clear);
+    };
+    const clear = () => {
+      if (cleared) return;
+      cleared = true;
+      cleanup();
+    };
+    const timer = window.setTimeout(() => {
+      if (cleared) return;
+      cleared = true;
+      cleanup();
+      if (video.readyState >= 2) return;
+      if (!switchSource("stall")) {
+        setWaiting(false);
+        setError(
+          "No ranked release started. Other sources stay available — pick one from Playback settings.",
+        );
+      }
+    }, deadline);
+
+    video.addEventListener("loadeddata", clear);
+    video.addEventListener("canplay", clear);
+    video.addEventListener("playing", clear);
+    return clear;
+  }, [activeSource, sourceIndex, started, switchSource]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -254,6 +322,7 @@ export function VideoPlayer({
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
+    let disposed = false;
 
     const onLoadedMetadata = () => {
       setDuration(video.duration || 0);
@@ -290,7 +359,15 @@ export function VideoPlayer({
       // mid-playback stall is a real problem much sooner. Never leave the
       // viewer on a dead spinner: switch to the next ranked release.
       clearStallTimer();
-      const delay = video.currentTime > 1 ? 15_000 : 40_000;
+      const predicted = activeSource.startupSeconds;
+      const delay =
+        video.currentTime > 1
+          ? 12_000
+          : predicted && predicted > 100
+            ? 5_000
+            : predicted
+              ? Math.min(30_000, Math.max(15_000, predicted * 1000 + 5_000))
+              : 25_000;
       stallTimer.current = window.setTimeout(() => {
         setWaiting(false);
         if (!switchSource("stall")) {
@@ -326,6 +403,35 @@ export function VideoPlayer({
       }
     };
 
+    // Some wedged streams never emit `waiting` (the decoder or the HTTP fetch
+    // just stops advancing). Poll for that case and fail over instead of
+    // leaving a frozen frame on screen forever.
+    let lastProgressAt = Date.now();
+    let lastTime = video.currentTime;
+    const watchdog = window.setInterval(() => {
+      if (disposed) return;
+      if (video.paused || video.ended) {
+        lastProgressAt = Date.now();
+        lastTime = video.currentTime;
+        return;
+      }
+      if (video.currentTime > lastTime + 0.05) {
+        lastTime = video.currentTime;
+        lastProgressAt = Date.now();
+        return;
+      }
+      // The `waiting` handler owns the normal stall path.
+      if (stallTimer.current) return;
+      if (Date.now() - lastProgressAt < 12_000) return;
+      lastProgressAt = Date.now();
+      if (!switchSource("stall")) {
+        setWaiting(false);
+        setError(
+          "This release stopped advancing. Other sources stay available — pick one from Playback settings.",
+        );
+      }
+    }, 4_000);
+
     video.addEventListener("loadedmetadata", onLoadedMetadata);
     video.addEventListener("durationchange", onLoadedMetadata);
     video.addEventListener("timeupdate", onTimeUpdate);
@@ -339,6 +445,8 @@ export function VideoPlayer({
     video.addEventListener("error", onError);
 
     return () => {
+      disposed = true;
+      window.clearInterval(watchdog);
       if (stallTimer.current) {
         window.clearTimeout(stallTimer.current);
         stallTimer.current = null;

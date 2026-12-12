@@ -22,6 +22,10 @@ Coverage targets the security- and correctness-critical modules that do not need
 | `tests/unit/plugins.test.ts` | CloudStream `.cs3` classification, web manifest validation, repository URL normalisation |
 | `tests/unit/media-id.test.ts` | URL-safe media key round-trips, malformed keys, stable ids |
 | `tests/unit/providers-public.test.ts` | Wikimedia Commons title cleanup, NASA asset labelling and TED summary mapping; HTTPS upgrades, preview filtering and unique ids |
+| `tests/unit/stremio.test.ts` | Addon manifest validation, torrent candidate parsing, release scoring, episode mapping |
+| `tests/unit/search-rank.test.ts` | Relevance ranking, duplicate collapsing and provider tie-breaks |
+| `tests/unit/mp4.test.ts` | MP4 `moov` atom detection, fast-start and non-fast-start layouts |
+| `tests/unit/vidlink.test.ts` | DASH `SegmentTemplate` substitution, manifest rewriting, placeholder rejection, CDN host matching |
 
 Run a single file with `npx vitest run tests/unit/tokens.test.ts`.
 
@@ -46,12 +50,13 @@ npm run smoke -- --base https://your-deployment.example
 
 `scripts/smoke-live.mjs` exercises a **running** instance over HTTP: health, provider listing,
 home shelves, search, media details, stream sources, an HTTP Range request through the media proxy,
-subtitle conversion, history/favourite persistence, continue watching, repository sync, plugin
-install, plugin search, plugin playback, provider enable/disable, and profile reset. It exits
-non-zero on failure and is the fastest way to prove a deployment (local or Cloud Run) is working.
+a Vidlink DASH manifest and init segment through `/api/vidlink`, subtitle conversion,
+history/favourite persistence, continue watching, repository sync, plugin install, plugin search,
+plugin playback, provider enable/disable, and profile reset. It exits non-zero on failure and is the
+fastest way to prove a deployment (local or Cloud Run) is working.
 
-Set `ADMIN_TOKEN` in the environment when the instance is admin-protected; the provider-toggle
-check uses it. Without it that single check is skipped, everything else still runs.
+Set `ADMIN_TOKEN` in the environment when the instance is admin-protected; the repository-sync and
+provider-toggle checks use it. Without it those two checks are skipped, everything else still runs.
 
 ## End-to-end tests (Playwright)
 

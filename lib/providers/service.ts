@@ -3,7 +3,7 @@ import { TtlCache, cachedFetch } from "@/lib/cache";
 import { AppError, ProviderError, ValidationError } from "@/lib/errors";
 import { decodeMediaKey, encodeMediaKey } from "@/lib/media/id";
 import { proxiedUrl, signMediaToken } from "@/lib/media/tokens";
-import { decodeTorrentTarget, prewarmTorrent } from "@/lib/torrent/engine";
+import { decodeTorrentTarget, prewarmTorrent, probeTorrent, type TorrentProbe } from "@/lib/torrent/engine";
 import { hostMatchesAllowlist } from "@/lib/net/ssrf";
 import { withTimeout } from "@/lib/async";
 import { getActiveProvider, getProviderRegistry } from "@/lib/providers/registry";
@@ -15,6 +15,7 @@ import {
   toPublicSummary,
 } from "@/lib/providers/public";
 import { continueWatching, getProgress } from "@/lib/db/queries";
+import { rankSearchResults } from "@/lib/providers/search-rank";
 import type {
   Provider,
   ProviderFailure,
@@ -153,16 +154,6 @@ export async function getHome(profileId: string | null): Promise<HomeResponse> {
   return { shelves, featured, continue: continueItems, providerErrors: errors };
 }
 
-function roundRobin<T>(groups: T[][]): T[] {
-  const output: T[] = [];
-  const longest = Math.max(0, ...groups.map((group) => group.length));
-  for (let index = 0; index < longest; index++) {
-    for (const group of groups) {
-      if (group[index] !== undefined) output.push(group[index]);
-    }
-  }
-  return output;
-}
 
 export async function searchAll(
   query: string,
@@ -211,7 +202,7 @@ export async function searchAll(
     if (items.length > 0) perProvider.push(items);
   });
 
-  return { items: roundRobin(perProvider), hasNext, providerErrors: errors };
+  return { items: rankSearchResults(perProvider.flat(), query), hasNext, providerErrors: errors };
 }
 
 async function loadDetails(provider: Provider, itemId: string, signature: string) {
@@ -251,6 +242,8 @@ export interface SignedStream {
   note?: string;
   languages?: string;
   streamTitle?: string;
+  /** Estimated seconds until the first frame, from the live swarm probe. */
+  startupSeconds?: number;
 }
 
 export interface SignedSubtitle {
@@ -279,6 +272,82 @@ function assertAllowedUrl(url: string, provider: Provider, kind: "stream" | "sub
   } catch {
     return false;
   }
+}
+
+const TORRENT_PROBES = 6;
+
+/**
+ * Torrentio orders by seed count, so the first entries are often huge remuxes
+ * while the lean MP4s that actually start fast sit lower. Probe every native
+ * MP4 near the top plus the leading remuxes instead of blindly taking the
+ * first N releases.
+ */
+function probeCandidates(sources: StreamSource[]): Array<{ source: StreamSource; index: number }> {
+  const torrents = sources
+    .map((source, index) => ({ source, index }))
+    .filter(({ source }) => source.kind === "torrent");
+  const native = torrents.filter(({ source }) => /\.(?:mp4|m4v)$/i.test(source.note ?? ""));
+  const other = torrents.filter(({ source }) => !/\.(?:mp4|m4v)$/i.test(source.note ?? ""));
+  const picked: Array<{ source: StreamSource; index: number }> = [];
+  const seen = new Set<number>();
+  for (const candidate of [...native.slice(0, 6), ...other.slice(0, 4), ...torrents]) {
+    if (picked.length >= TORRENT_PROBES) break;
+    if (seen.has(candidate.index)) continue;
+    seen.add(candidate.index);
+    picked.push(candidate);
+  }
+  return picked;
+}
+
+async function rankStreamsByHealth(sources: StreamSource[]): Promise<{
+  sources: StreamSource[];
+  health: Map<string, TorrentProbe>;
+}> {
+  const candidates = probeCandidates(sources);
+  if (candidates.length === 0) return { sources, health: new Map() };
+
+  const health = new Map<number, TorrentProbe>();
+  const results = await Promise.allSettled(
+    candidates.map(async ({ source, index }) => {
+      const probe = await probeTorrent(decodeTorrentTarget(source.url));
+      return { index, probe };
+    }),
+  );
+  for (const result of results) {
+    if (result.status === "fulfilled") health.set(result.value.index, result.value.probe);
+  }
+
+  const rank = (index: number): number => {
+    if (sources[index].kind !== "torrent") return 0;
+    const probe = health.get(index);
+    if (!probe) return 1;
+    if (probe.reachable) return 0;
+    return probe.metadataReady ? 2 : 1;
+  };
+
+  const ordered = sources
+    .map((source, index) => ({ source, index, probe: health.get(index) }))
+    .sort((a, b) => {
+      const rankA = rank(a.index);
+      const rankB = rank(b.index);
+      if (rankA !== rankB) return rankA - rankB;
+      if (rankA === 0) {
+        const startupA = a.probe?.startupSeconds ?? Infinity;
+        const startupB = b.probe?.startupSeconds ?? Infinity;
+        if (startupA !== startupB) return startupA - startupB;
+        const peersA = a.probe?.peers ?? 0;
+        const peersB = b.probe?.peers ?? 0;
+        if (peersA !== peersB) return peersB - peersA;
+      }
+      return a.index - b.index;
+    })
+    .map(({ source }) => source);
+
+  const healthById = new Map<string, TorrentProbe>();
+  for (const [index, probe] of health) {
+    healthById.set(sources[index].id, probe);
+  }
+  return { sources: ordered, health: healthById };
 }
 
 export async function getPlayback(
@@ -337,12 +406,13 @@ export async function getPlayback(
 
   const warmTargets: Array<ReturnType<typeof decodeTorrentTarget>> = [];
   const warmHashes = new Set<string>();
-  const sources: SignedStream[] = streams.sources
+  const ordered = await rankStreamsByHealth(streams.sources);
+  const sources: SignedStream[] = ordered.sources
     .map((source): SignedStream | null => {
       const kind = source.kind === "torrent" ? "torrent" : "http";
       if (kind === "torrent") {
         if (!source.url || source.url.length > 3800) return null;
-        if (warmTargets.length < 2) {
+        if (warmTargets.length < 1) {
           try {
             const target = decodeTorrentTarget(source.url);
             if (!warmHashes.has(target.infoHash)) {
@@ -354,9 +424,29 @@ export async function getPlayback(
           }
         }
         const token = signMediaToken(source.url, "torrent", "stream", 4 * 60 * 60);
+        const probe = ordered.health.get(source.id);
         return {
           id: source.id,
           url: `/api/torrent?token=${encodeURIComponent(token)}`,
+          quality: source.quality,
+          label: source.label,
+          type: source.type,
+          kind,
+          note: source.note,
+          languages: source.languages,
+          streamTitle: source.streamTitle,
+          ...(probe?.startupSeconds !== null && probe?.startupSeconds !== undefined
+            ? { startupSeconds: Math.round(probe.startupSeconds) }
+            : {}),
+        } satisfies SignedStream;
+      }
+      // Vidlink hands back an already-signed same-origin DASH proxy URL; running
+      // it through /api/stream again would wrap a relative path in a token the
+      // proxy cannot fetch.
+      if (source.url.startsWith("/api/vidlink?token=")) {
+        return {
+          id: source.id,
+          url: source.url,
           quality: source.quality,
           label: source.label,
           type: source.type,
@@ -381,8 +471,9 @@ export async function getPlayback(
     })
     .filter((source): source is SignedStream => source !== null);
 
-  // Warm the two most relevant torrents while the page renders so the first
-  // play is fast, and so an automatic failover lands on an already-warm swarm.
+  // Warm the top release while the page renders so the first play is fast. The
+  // health probe has already pulled its opening pieces; warming a second swarm
+  // would split the bandwidth the viewer is waiting on.
   for (const target of warmTargets) {
     try {
       prewarmTorrent(target);

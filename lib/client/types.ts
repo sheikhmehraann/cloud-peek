@@ -49,6 +49,8 @@ export interface PlaybackData {
     note?: string;
     languages?: string;
     streamTitle?: string;
+    /** Estimated seconds until the first frame from the live swarm probe. */
+    startupSeconds?: number;
   }>;
   subtitles: Array<{
     id: string;
