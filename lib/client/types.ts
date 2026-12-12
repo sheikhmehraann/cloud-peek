@@ -131,6 +131,17 @@ export interface RepositoryView {
   catalog: RepositoryCatalogView | null;
 }
 
+export interface CommunitySyncView {
+  running: boolean;
+  total: number;
+  done: number;
+  failed: number;
+  installed: number;
+  startedAt: number | null;
+  finishedAt: number | null;
+  lastError: string | null;
+}
+
 export interface InstalledPluginView {
   id: string;
   repositoryUrl: string | null;

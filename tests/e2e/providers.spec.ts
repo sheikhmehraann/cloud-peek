@@ -64,12 +64,16 @@ test.describe("providers, plugins and repositories", () => {
     await page
       .getByRole("button", { name: /Extensions/ })
       .click();
+    await expect(page.getByRole("heading", { name: "Extension catalogue" })).toBeVisible();
     await expect(page.getByText("Open Movies").first()).toBeVisible();
+    await expect(page.getByPlaceholder(/Search extensions/)).toBeVisible();
 
     await page
       .getByRole("button", { name: /Repositories/ })
       .click();
     await expect(page.getByText("Cloud Peek Official").first()).toBeVisible();
+    await expect(page.getByText("Community repositories").first()).toBeVisible();
+    await expect(page.getByPlaceholder(/Search repositories/)).toBeVisible();
     await expect(page.getByLabel("Add a CloudStream-format repository")).toBeVisible();
 
     const providersResponse = await request.get("/api/providers");

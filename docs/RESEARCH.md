@@ -134,6 +134,28 @@ Cloud Peek adopts the interoperable parts: `normalizeRepositoryUrl` resolves the
 and the curated directory marks those six repositories as Pro defaults with a one-click
 "Add 6 defaults" action. The `.cs3` artifacts remain catalogue-only.
 
+## Automatic community catalogue
+
+The Android CloudStream ecosystem publishes dozens of repositories through the official
+`recloudstream/cs-repos` index. Cloud Peek reads that index at runtime so new community
+repositories appear without shipping an app update:
+
+1. On the first `/api/repositories` request, `ensureCommunityRepositories()` fetches
+   `https://raw.githubusercontent.com/recloudstream/cs-repos/master/repos-db.json`, merges the
+   optional Omni extension hub (`omni.asheby.workers.dev/api/repos`, CloudStream entries only) and
+   the curated Pro bundle, canonicalises GitHub URLs, and inserts every repository that is not
+   already stored.
+2. A background worker then syncs each repository with three concurrent fetches, stores the parsed
+   catalogue, and records per-repository errors instead of failing the whole page.
+3. Any entry with a browser `webUrl` is installed automatically through the sandboxed plugin
+   runtime. Android `.cs3` entries are catalogued only — their bytecode is never downloaded or
+   executed.
+4. The index and sync progress are cached in the database for 12 hours, so restarts and serverless
+   cold starts do not hammer upstream hosts.
+
+Operators can opt out with `COMMUNITY_AUTO_IMPORT=false` or `COMMUNITY_AUTO_SYNC=false`. The
+administrator **Sync all** action forces a fresh pass at any time.
+
 ## Known limits
 
 - No DRM playback.

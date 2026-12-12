@@ -193,6 +193,29 @@ async function main() {
   const official = repos.repositories.find((entry) => entry.url === "/repo/repository.json");
   record("official repository", Boolean(official?.catalog), official?.name ?? "missing");
 
+  const community = repos.repositories.filter((entry) => entry.url !== "/repo/repository.json");
+  const communityPlugins = community.reduce(
+    (count, entry) => count + (entry.catalog?.plugins.length ?? 0),
+    0,
+  );
+  record(
+    "community repositories imported",
+    community.length >= 10,
+    `${community.length} repositories`,
+  );
+  record(
+    "community catalogue synced",
+    communityPlugins > 0,
+    `${communityPlugins} plugins`,
+  );
+  if (repos.communitySync) {
+    record(
+      "community sync status",
+      repos.communitySync.running || repos.communitySync.total > 0,
+      `running=${repos.communitySync.running} done=${repos.communitySync.done}/${repos.communitySync.total}`,
+    );
+  }
+
   if (official?.catalog) {
     const catalogPlugin = official.catalog.plugins.find((entry) => entry.webManifestUrl && entry.compatible);
     if (catalogPlugin) {

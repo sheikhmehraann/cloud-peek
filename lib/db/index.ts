@@ -158,6 +158,7 @@ const MIGRATION_STATEMENTS = [
     description TEXT,
     icon_url TEXT,
     catalog_json TEXT,
+    sync_error TEXT,
     last_synced_at BIGINT,
     created_at BIGINT NOT NULL
   )`,
@@ -175,6 +176,13 @@ const MIGRATION_STATEMENTS = [
 async function migrate(adapter: DbAdapter): Promise<DbAdapter> {
   for (const statement of MIGRATION_STATEMENTS) {
     await adapter.exec(statement);
+  }
+  // Existing deployments predate the sync_error column; both SQLite and
+  // Postgres reject a duplicate ADD COLUMN, so the error is intentionally ignored.
+  try {
+    await adapter.exec(`ALTER TABLE repositories ADD COLUMN sync_error TEXT`);
+  } catch {
+    // Column already exists.
   }
   await adapter.run(
     `INSERT INTO repositories (id, url, name, description, icon_url, catalog_json, last_synced_at, created_at)

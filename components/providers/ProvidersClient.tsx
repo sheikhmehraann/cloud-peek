@@ -14,6 +14,7 @@ import {
   Plus,
   Puzzle,
   RefreshCw,
+  Search,
   ServerCog,
   ShieldAlert,
   ShieldCheck,
@@ -24,6 +25,7 @@ import {
 import { api, ApiError, jsonBody } from "@/lib/client/api";
 import type {
   AppSettingsData,
+  CommunitySyncView,
   InstalledPluginView,
   PublicProvider,
   RepositoryView,
@@ -36,6 +38,9 @@ import { SUGGESTED_REPOSITORIES } from "@/lib/plugins/directory";
 
 type Tab = "providers" | "extensions" | "repositories";
 
+const EXTENSION_PAGE_SIZE = 24;
+const REPOSITORY_PAGE_SIZE = 25;
+
 interface ProvidersResponse {
   providers: PublicProvider[];
   errors: Record<string, string>;
@@ -44,6 +49,8 @@ interface ProvidersResponse {
 
 interface RepositoriesResponse {
   repositories: RepositoryView[];
+  communitySync: CommunitySyncView;
+  communityError: string | null;
   adminProtected: boolean;
 }
 
@@ -87,10 +94,19 @@ export function ProvidersClient() {
   const [busy, setBusy] = useState<string | null>(null);
   const [tokenInput, setTokenInput] = useState("");
   const [repoInput, setRepoInput] = useState("");
+  const [communitySync, setCommunitySync] = useState<CommunitySyncView | null>(null);
+  const [communityError, setCommunityError] = useState<string | null>(null);
+  const [catalogQuery, setCatalogQuery] = useState("");
+  const [catalogFilter, setCatalogFilter] = useState<"all" | "compatible" | "android">("all");
+  const [catalogPage, setCatalogPage] = useState(0);
+  const [repoQuery, setRepoQuery] = useState("");
+  const [repoPage, setRepoPage] = useState(0);
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const loadAll = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     const results = await Promise.allSettled([
       api<ProvidersResponse>("/api/providers"),
       api<RepositoriesResponse>("/api/repositories"),
@@ -112,6 +128,8 @@ export function ProvidersClient() {
     if (repositoriesResult.status === "fulfilled") {
       const value = repositoriesResult.value;
       setRepositories(value.repositories);
+      setCommunitySync(value.communitySync ?? null);
+      setCommunityError(value.communityError ?? null);
       setAdminProtected((current) => value.adminProtected || current);
     } else {
       failures.push("repositories");
@@ -135,10 +153,10 @@ export function ProvidersClient() {
 
     if (failures.length === 4) {
       setError("The provider API could not be reached. Check /api/health.");
-    } else if (failures.length > 0) {
+    } else if (failures.length > 0 && !silent) {
       setError(`Some sections failed to load: ${failures.join(", ")}.`);
     }
-    setLoading(false);
+    if (!silent) setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -148,6 +166,14 @@ export function ProvidersClient() {
   useEffect(() => {
     setTokenInput(token);
   }, [token]);
+
+  useEffect(() => {
+    if (!communitySync?.running) return;
+    const timer = window.setInterval(() => {
+      void loadAll(true);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [communitySync?.running, loadAll]);
 
   const installableCount = useMemo(
     () =>
@@ -162,6 +188,64 @@ export function ProvidersClient() {
   const addedRepositoryUrls = useMemo(
     () => new Set(repositories.map((repository) => repository.url.toLowerCase())),
     [repositories],
+  );
+
+  const catalogPlugins = useMemo(
+    () =>
+      repositories.flatMap((repository) => {
+        const catalog = repository.catalog;
+        if (!catalog) return [];
+        return catalog.plugins.map((plugin) => ({
+          ...plugin,
+          repositoryId: repository.id,
+          repositoryName: catalog.repositoryName || repository.name || repository.url,
+        }));
+      }),
+    [repositories],
+  );
+
+  const filteredCatalog = useMemo(() => {
+    const query = catalogQuery.trim().toLowerCase();
+    return catalogPlugins.filter((plugin) => {
+      if (catalogFilter === "compatible" && !plugin.compatible) return false;
+      if (catalogFilter === "android" && plugin.compatible) return false;
+      if (!query) return true;
+      return [plugin.name, plugin.internalName, plugin.language, plugin.repositoryName]
+        .filter((value): value is string => typeof value === "string")
+        .some((value) => value.toLowerCase().includes(query));
+    });
+  }, [catalogPlugins, catalogFilter, catalogQuery]);
+
+  const catalogPageCount = Math.max(
+    1,
+    Math.ceil(filteredCatalog.length / EXTENSION_PAGE_SIZE),
+  );
+  const catalogPageSafe = Math.min(catalogPage, catalogPageCount - 1);
+  const catalogPageItems = filteredCatalog.slice(
+    catalogPageSafe * EXTENSION_PAGE_SIZE,
+    (catalogPageSafe + 1) * EXTENSION_PAGE_SIZE,
+  );
+
+  const filteredRepositories = useMemo(() => {
+    const query = repoQuery.trim().toLowerCase();
+    if (!query) return repositories;
+    return repositories.filter((repository) => {
+      const name = repository.catalog?.repositoryName || repository.name || "";
+      return (
+        name.toLowerCase().includes(query) ||
+        repository.url.toLowerCase().includes(query)
+      );
+    });
+  }, [repositories, repoQuery]);
+
+  const repositoryPageCount = Math.max(
+    1,
+    Math.ceil(filteredRepositories.length / REPOSITORY_PAGE_SIZE),
+  );
+  const repositoryPageSafe = Math.min(repoPage, repositoryPageCount - 1);
+  const repositoryPageItems = filteredRepositories.slice(
+    repositoryPageSafe * REPOSITORY_PAGE_SIZE,
+    (repositoryPageSafe + 1) * REPOSITORY_PAGE_SIZE,
   );
 
   function handleAdminError(actionError: unknown): void {
@@ -314,6 +398,17 @@ export function ProvidersClient() {
       "add-pro-defaults",
       "CloudStream Pro bundle",
     );
+  }
+
+  async function syncAllRepositories() {
+    await runAction("sync-all", async () => {
+      const result = await api<{ communitySync: CommunitySyncView }>(
+        "/api/repositories/sync-all",
+        { method: "POST" },
+      );
+      setCommunitySync(result.communitySync);
+      toast("Syncing every repository in the background", "success");
+    });
   }
 
   async function syncRepository(repository: RepositoryView) {
@@ -660,68 +755,107 @@ export function ProvidersClient() {
             </section>
           )}
 
-          {repositories.map((repository) => (
-            <section key={repository.id} className="rounded-2xl border border-white/[0.06] bg-white/[0.015] p-4 sm:p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.05] pb-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="font-display text-base font-semibold text-white">
-                      {repository.catalog?.repositoryName ?? repository.name ?? "Repository"}
-                    </h2>
-                    {repository.syncError && (
-                      <span className="rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-0.5 text-[0.6rem] text-amber-200">
-                        sync error
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 max-w-2xl text-xs leading-5 text-mist/60">
-                    {repository.catalog?.repositoryDescription ?? repository.description ?? repository.url}
-                  </p>
-                  <p className="mt-2 font-mono text-[0.62rem] text-mist/30">
-                    synced {formatDate(repository.lastSyncedAt)}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void syncRepository(repository)}
-                    disabled={busy === `sync-${repository.id}`}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-xs text-mist transition hover:text-white disabled:opacity-50"
-                  >
-                    {busy === `sync-${repository.id}` ? (
-                      <LoaderCircle className="size-3.5 spinner" />
-                    ) : (
-                      <RefreshCw className="size-3.5" />
-                    )}
-                    Sync
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void copyUrl(repository.url)}
-                    className="grid size-8 place-items-center rounded-full border border-white/10 text-mist transition hover:text-white"
-                    aria-label="Copy repository URL"
-                  >
-                    <Copy className="size-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              {repository.catalog?.warnings.map((warning) => (
-                <p key={warning} className="mt-3 text-xs text-amber-200/70">
-                  {warning}
+          <section>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="font-display text-lg font-semibold text-white">
+                  Extension catalogue
+                </h2>
+                <p className="mt-1 text-xs leading-5 text-mist/55">
+                  {catalogPlugins.length} extensions from{" "}
+                  {repositories.filter((repository) => repository.catalog).length} synced
+                  repositories · {installableCount} browser-compatible
                 </p>
-              ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => void syncAllRepositories()}
+                disabled={busy === "sync-all" || communitySync?.running}
+                className="inline-flex items-center gap-1.5 rounded-full border border-accent/25 bg-accent/10 px-3 py-1.5 text-[0.68rem] font-medium text-accent transition hover:bg-accent/15 disabled:opacity-50"
+              >
+                {communitySync?.running || busy === "sync-all" ? (
+                  <LoaderCircle className="size-3.5 spinner" />
+                ) : (
+                  <RefreshCw className="size-3.5" />
+                )}
+                {communitySync?.running
+                  ? `Syncing ${communitySync.done}/${communitySync.total}`
+                  : "Sync all"}
+              </button>
+            </div>
 
-              {repository.catalog && repository.catalog.plugins.length > 0 ? (
+            {communitySync && (communitySync.running || communitySync.total > 0) && (
+              <div className="mt-3 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[0.65rem] text-mist/50">
+                  <span>
+                    {communitySync.running
+                      ? `Background sync: ${communitySync.done} of ${communitySync.total} repositories`
+                      : `Last sync: ${communitySync.done}/${communitySync.total} repositories, ${communitySync.failed} failed`}
+                  </span>
+                  <span>{communitySync.installed} web plugins auto-installed</span>
+                </div>
+                <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/[0.06]">
+                  <div
+                    className="h-full rounded-full bg-accent transition-all"
+                    style={{
+                      width: `${communitySync.total > 0 ? Math.round((communitySync.done / communitySync.total) * 100) : 0}%`,
+                    }}
+                  />
+                </div>
+                {communitySync.lastError && (
+                  <p className="mt-1.5 truncate text-[0.62rem] text-amber-200/70">
+                    {communitySync.lastError}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {communityError && (
+              <p className="mt-3 text-[0.68rem] leading-5 text-amber-200/70">{communityError}</p>
+            )}
+
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+              <label className="relative flex-1">
+                <span className="sr-only">Search extensions</span>
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-mist/40" />
+                <input
+                  type="search"
+                  value={catalogQuery}
+                  onChange={(event) => setCatalogQuery(event.target.value)}
+                  placeholder="Search extensions, languages or repositories"
+                  className="h-10 w-full rounded-full border border-white/10 bg-ink/60 pl-9 pr-4 text-xs text-white outline-none transition placeholder:text-mist/35 focus:border-accent/35"
+                />
+              </label>
+              <div className="flex gap-1.5">
+                {(["all", "compatible", "android"] as const).map((filter) => (
+                  <button
+                    key={filter}
+                    type="button"
+                    onClick={() => setCatalogFilter(filter)}
+                    className={cn(
+                      "rounded-full border px-3 py-1.5 text-[0.65rem] capitalize transition",
+                      catalogFilter === filter
+                        ? "border-accent/30 bg-accent/10 text-accent"
+                        : "border-white/10 text-mist hover:text-white",
+                    )}
+                  >
+                    {filter === "android" ? "Android only" : filter}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {catalogPageItems.length > 0 ? (
+              <>
                 <div className="mt-4 grid gap-2 lg:grid-cols-2">
-                  {repository.catalog.plugins.map((plugin) => {
+                  {catalogPageItems.map((plugin) => {
                     const installed = plugins.some(
                       (entry) => entry.manifest?.name === plugin.name,
                     );
                     const instalBusy = busy === `install-${plugin.key}`;
                     return (
                       <div
-                        key={plugin.key}
+                        key={`${plugin.repositoryId}:${plugin.key}`}
                         className="rounded-xl border border-white/[0.06] bg-ink/40 p-3.5"
                       >
                         <div className="flex items-start gap-3">
@@ -750,6 +884,9 @@ export function ProvidersClient() {
                                 </span>
                               )}
                             </div>
+                            <p className="mt-0.5 truncate text-[0.6rem] text-mist/35">
+                              {plugin.repositoryName}
+                            </p>
                             <p className="mt-1 line-clamp-2 text-[0.7rem] leading-5 text-mist/55">
                               {plugin.description ?? "No description supplied."}
                             </p>
@@ -788,7 +925,11 @@ export function ProvidersClient() {
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    void installPlugin(repository.id, plugin.key, plugin.name)
+                                    void installPlugin(
+                                      plugin.repositoryId,
+                                      plugin.key,
+                                      plugin.name,
+                                    )
                                   }
                                   disabled={instalBusy}
                                   className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3 py-1.5 text-[0.68rem] font-medium text-white transition hover:bg-accent hover:text-ink disabled:opacity-50"
@@ -824,18 +965,50 @@ export function ProvidersClient() {
                     );
                   })}
                 </div>
-              ) : (
-                <p className="mt-4 text-xs text-mist/50">
-                  No plugins found in this repository. Sync it or check the repository source.
+                {filteredCatalog.length > EXTENSION_PAGE_SIZE && (
+                  <div className="mt-4 flex items-center justify-between gap-3 text-[0.68rem] text-mist/50">
+                    <span>
+                      Page {catalogPageSafe + 1} of {catalogPageCount}
+                    </span>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setCatalogPage(Math.max(0, catalogPageSafe - 1))}
+                        disabled={catalogPageSafe === 0}
+                        className="rounded-full border border-white/10 px-3 py-1.5 text-mist transition hover:text-white disabled:opacity-40"
+                      >
+                        Previous
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCatalogPage(Math.min(catalogPageCount - 1, catalogPageSafe + 1))
+                        }
+                        disabled={catalogPageSafe >= catalogPageCount - 1}
+                        className="rounded-full border border-white/10 px-3 py-1.5 text-mist transition hover:text-white disabled:opacity-40"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="mt-4 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-8 text-center">
+                <Puzzle className="mx-auto size-6 text-mist/40" />
+                <p className="mt-3 text-sm text-white">
+                  {catalogPlugins.length === 0
+                    ? "Community directory imported"
+                    : "No extensions match this filter"}
                 </p>
-              )}
-            </section>
-          ))}
-          {repositories.length === 0 && (
-            <p className="rounded-2xl border border-white/[0.06] p-6 text-center text-sm text-mist">
-              No repositories configured. Add one in the Repositories tab.
-            </p>
-          )}
+                <p className="mx-auto mt-1 max-w-md text-xs leading-5 text-mist/50">
+                  {catalogPlugins.length === 0
+                    ? "Cloud Peek is syncing every repository in the background. Extensions appear here automatically as each catalogue arrives."
+                    : "Try a different search or filter."}
+                </p>
+              </div>
+            )}
+          </section>
         </div>
       )}
 
@@ -843,7 +1016,7 @@ export function ProvidersClient() {
         <div className="mt-6 space-y-5">
           <form
             onSubmit={addRepository}
-            className="flex flex-col gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 sm:flex-row sm:items-center"
+            className="flex flex-col gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 md:flex-row md:items-center"
           >
             <div className="flex-1">
               <label htmlFor="repo-url" className="text-xs font-medium text-white">
@@ -858,7 +1031,7 @@ export function ProvidersClient() {
                 never downloaded.
               </p>
             </div>
-            <div className="flex w-full gap-2 sm:max-w-md">
+            <div className="flex w-full gap-2 md:max-w-md">
               <input
                 id="repo-url"
                 type="text"
@@ -995,8 +1168,52 @@ export function ProvidersClient() {
             </div>
           </div>
 
+          <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-xs font-medium text-white">Community repositories</p>
+                <p className="mt-1 max-w-2xl text-[0.68rem] leading-5 text-mist/50">
+                  {repositories.length} repositories imported from the official CloudStream
+                  index plus the curated bundle. Every catalogue is synced in the background, and
+                  browser-compatible plugins are installed automatically.
+                </p>
+                {communitySync && (
+                  <p className="mt-1.5 text-[0.65rem] text-mist/40">
+                    {communitySync.running
+                      ? `Syncing ${communitySync.done}/${communitySync.total} repositories…`
+                      : `Last sync: ${communitySync.done}/${communitySync.total} repositories · ${communitySync.failed} failed · ${communitySync.installed} plugins installed`}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => void syncAllRepositories()}
+                disabled={busy === "sync-all" || communitySync?.running}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-accent/25 bg-accent/10 px-3 py-1.5 text-[0.68rem] font-medium text-accent transition hover:bg-accent/15 disabled:opacity-50"
+              >
+                {busy === "sync-all" || communitySync?.running ? (
+                  <LoaderCircle className="size-3.5 spinner" />
+                ) : (
+                  <RefreshCw className="size-3.5" />
+                )}
+                Sync all
+              </button>
+            </div>
+            <label className="relative mt-3 block">
+              <span className="sr-only">Search repositories</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-mist/40" />
+              <input
+                type="search"
+                value={repoQuery}
+                onChange={(event) => setRepoQuery(event.target.value)}
+                placeholder="Search repositories by name or URL"
+                className="h-10 w-full rounded-full border border-white/10 bg-ink/60 pl-9 pr-4 text-xs text-white outline-none transition placeholder:text-mist/35 focus:border-accent/35"
+              />
+            </label>
+          </div>
+
           <div className="space-y-2">
-            {repositories.map((repository) => (
+            {repositoryPageItems.map((repository) => (
               <div
                 key={repository.id}
                 className="flex flex-col gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 sm:flex-row sm:items-center"
@@ -1059,6 +1276,41 @@ export function ProvidersClient() {
               </div>
             ))}
           </div>
+
+          {repositoryPageCount > 1 && (
+            <div className="flex items-center justify-between gap-3 text-[0.68rem] text-mist/50">
+              <span>
+                Page {repositoryPageSafe + 1} of {repositoryPageCount} ·{" "}
+                {filteredRepositories.length} matching repositories
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRepoPage(Math.max(0, repositoryPageSafe - 1))}
+                  disabled={repositoryPageSafe === 0}
+                  className="rounded-full border border-white/10 px-3 py-1.5 text-mist transition hover:text-white disabled:opacity-40"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRepoPage(Math.min(repositoryPageCount - 1, repositoryPageSafe + 1))
+                  }
+                  disabled={repositoryPageSafe >= repositoryPageCount - 1}
+                  className="rounded-full border border-white/10 px-3 py-1.5 text-mist transition hover:text-white disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
+
+          {filteredRepositories.length === 0 && (
+            <p className="rounded-2xl border border-white/[0.06] p-6 text-center text-sm text-mist">
+              No repositories match that search.
+            </p>
+          )}
 
           <div className="rounded-2xl border border-sky-400/10 bg-sky-400/[0.03] p-4">
             <p className="text-xs font-medium text-sky-100/80">How repository compatibility works</p>

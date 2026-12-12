@@ -68,11 +68,16 @@ export type CloudstreamRepository = z.infer<typeof cloudstreamRepositorySchema>;
 
 export const cloudstreamSitePluginSchema = z
   .object({
-    name: z.string().trim().min(1).max(200),
+    // Current CloudStream indexes often omit a display name and only publish
+    // internalName, so the name is derived when absent.
+    name: z.string().trim().min(1).max(200).optional(),
     internalName: z.string().trim().max(200).optional(),
     version: z.union([z.string(), z.number()]).optional(),
     apiVersion: z.union([z.string(), z.number()]).optional(),
     url: z.string().trim().max(4096).optional(),
+    jarUrl: z.string().trim().max(4096).optional(),
+    fileUrl: z.string().trim().max(4096).optional(),
+    apkUrl: z.string().trim().max(4096).optional(),
     webUrl: z.string().trim().max(4096).optional(),
     status: z.union([z.string(), z.number()]).optional(),
     authors: z.array(z.string()).optional(),
@@ -88,7 +93,7 @@ export const cloudstreamSitePluginSchema = z
   .passthrough();
 export type CloudstreamSitePlugin = z.infer<typeof cloudstreamSitePluginSchema>;
 
-export const cloudstreamPluginListSchema = z.array(cloudstreamSitePluginSchema).max(500);
+export const cloudstreamPluginListSchema = z.array(cloudstreamSitePluginSchema).max(5000);
 
 export interface CatalogPlugin {
   key: string;
@@ -158,7 +163,10 @@ export function classifyCloudstreamPlugin(
   pluginListUrl: string,
   repositoryUrl: string,
 ): CatalogPlugin {
-  const artifactUrl = plugin.url ? resolveHttpUrl(plugin.url, pluginListUrl) : null;
+  const displayName =
+    plugin.name?.trim() || plugin.internalName?.trim() || "Unnamed extension";
+  const artifact = plugin.url ?? plugin.jarUrl ?? plugin.fileUrl ?? plugin.apkUrl;
+  const artifactUrl = artifact ? resolveHttpUrl(artifact, pluginListUrl) : null;
   const declaredWebUrl = plugin.webUrl ? resolveHttpUrl(plugin.webUrl, pluginListUrl) : null;
   const looksLikeWebManifest =
     !!artifactUrl && /\.webplugin\.json(?:$|[?#])/i.test(artifactUrl);
@@ -187,16 +195,16 @@ export function classifyCloudstreamPlugin(
 
   const seed =
     plugin.internalName?.trim() ||
-    plugin.name.trim() ||
+    plugin.name?.trim() ||
     webManifestUrl ||
     artifactUrl ||
-    `${repositoryUrl}:${plugin.name}`;
+    `${repositoryUrl}:${displayName}`;
   const key = createHash("sha256").update(seed).digest("hex").slice(0, 20);
 
   return {
     key,
-    name: plugin.name,
-    internalName: plugin.internalName?.trim() || plugin.name,
+    name: displayName,
+    internalName: plugin.internalName?.trim() || displayName,
     version: plugin.version === undefined ? "0" : String(plugin.version),
     description: plugin.description?.trim() || null,
     authors: plugin.authors ?? [],
@@ -252,6 +260,21 @@ export function normalizeRepositoryUrl(raw: string): string {
   }
   if (url.username || url.password) {
     throw new ValidationError("Repository URLs cannot contain credentials");
+  }
+  // GitHub's raw host serves the same repository file with and without the
+  // `/refs/heads/` segment; canonicalising avoids duplicate repositories.
+  if (url.hostname === "raw.githubusercontent.com") {
+    if (url.pathname.includes("/refs/heads/")) {
+      url.pathname = url.pathname.replace("/refs/heads/", "/");
+    }
+    // GitHub owner and repository names are case-insensitive, so two index
+    // entries that differ only by case must resolve to one repository.
+    const segments = url.pathname.split("/");
+    if (segments.length >= 3) {
+      segments[1] = segments[1].toLowerCase();
+      segments[2] = segments[2].toLowerCase();
+      url.pathname = segments.join("/");
+    }
   }
   url.hash = "";
   return url.toString();

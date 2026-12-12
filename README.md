@@ -23,10 +23,11 @@ live GCP project — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the guarde
   on first run.
 - **CloudStream-format repositories** — read `repository.json` / `plugins.json`, catalogue `.cs3`
   Android extensions and mark them incompatible instead of downloading them; install web plugins
-  published through a `webUrl` pointing at a `.webplugin.json` manifest. The Repositories tab also
-  ships a curated directory of popular public repositories with one-click **Add** and **Add all**,
-  accepts CloudStream Pro short codes such as `864`, and can add CloudStream Pro's six default
-  repositories in one click.
+  published through a `webUrl` pointing at a `.webplugin.json` manifest. On first run Cloud Peek
+  imports the official CloudStream community index plus a curated bundle, syncs every catalogue in
+  the background, and auto-installs browser-compatible web plugins. The Extensions tab is
+  searchable and paginated, and the Repositories tab accepts CloudStream Pro short codes such as
+  `864` as well as one-click **Add all** / **Add 6 defaults**.
 - **Search** — fan-out search across enabled providers with type filters, pagination and
   round-robin result merging.
 - **Details** — movies and multi-season series, episode lists, posters, metadata, cast, genres,
@@ -91,6 +92,8 @@ npm run smoke -- --base http://localhost:3000
 | `DATABASE_URL` | No | `sqlite:./.data/cloudpeek.db` or a Postgres URL. Empty means local SQLite. |
 | `SQLITE_PATH` | No | Overrides the SQLite file path. |
 | `ADMIN_TOKEN` | Production | When set, all provider/plugin/repository mutations require `x-admin-token`. |
+| `COMMUNITY_AUTO_IMPORT` | No | Set `false` to stop importing the official CloudStream repository index on first visit. Default `true`. |
+| `COMMUNITY_AUTO_SYNC` | No | Set `false` to stop the background catalogue sync. Default `true`. |
 | `NEXT_PUBLIC_SITE_URL` | Production | Public origin, e.g. `https://cloudpeek.example.com`. |
 | `NEXT_PUBLIC_REPO_URL` | No | GitHub repository link shown in the UI. |
 

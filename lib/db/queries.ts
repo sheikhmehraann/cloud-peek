@@ -318,6 +318,7 @@ export interface RepositoryRow {
   description: string | null;
   icon_url: string | null;
   catalog_json: string | null;
+  sync_error: string | null;
   last_synced_at: number | string | null;
   created_at: number | string;
 }
@@ -329,6 +330,7 @@ export interface RepositoryEntry {
   description: string | null;
   iconUrl: string | null;
   catalogJson: string | null;
+  syncError: string | null;
   lastSyncedAt: number | null;
   createdAt: number;
 }
@@ -341,6 +343,7 @@ function mapRepository(row: RepositoryRow): RepositoryEntry {
     description: row.description,
     iconUrl: row.icon_url,
     catalogJson: row.catalog_json,
+    syncError: row.sync_error,
     lastSyncedAt: row.last_synced_at === null ? null : toNumber(row.last_synced_at),
     createdAt: toNumber(row.created_at),
   };
@@ -370,15 +373,32 @@ export async function addRepository(input: {
     input.url,
   ]);
   if (existing) {
+    if (input.catalogJson === undefined) {
+      // Seeding only fills in display metadata and must never wipe a synced catalogue.
+      await db.run(
+        `UPDATE repositories SET
+           name = COALESCE(?, name),
+           description = COALESCE(?, description),
+           icon_url = COALESCE(?, icon_url)
+         WHERE url = ?`,
+        [
+          input.name ?? null,
+          input.description ?? null,
+          input.iconUrl ?? null,
+          input.url,
+        ],
+      );
+      return existing.id;
+    }
     await db.run(
-      `UPDATE repositories SET name = ?, description = ?, icon_url = ?, catalog_json = ?, last_synced_at = ?
+      `UPDATE repositories SET name = ?, description = ?, icon_url = ?, catalog_json = ?, last_synced_at = ?, sync_error = NULL
        WHERE url = ?`,
       [
         input.name ?? null,
         input.description ?? null,
         input.iconUrl ?? null,
-        input.catalogJson ?? null,
-        input.catalogJson ? Date.now() : null,
+        input.catalogJson,
+        Date.now(),
         input.url,
       ],
     );
@@ -404,11 +424,17 @@ export async function addRepository(input: {
 
 export async function updateRepository(
   id: string,
-  input: { name?: string | null; description?: string | null; iconUrl?: string | null; catalogJson: string },
+  input: {
+    name?: string | null;
+    description?: string | null;
+    iconUrl?: string | null;
+    catalogJson: string;
+    syncError?: string | null;
+  },
 ): Promise<void> {
   const db = await getDb();
   await db.run(
-    `UPDATE repositories SET name = ?, description = ?, icon_url = ?, catalog_json = ?, last_synced_at = ?
+    `UPDATE repositories SET name = ?, description = ?, icon_url = ?, catalog_json = ?, last_synced_at = ?, sync_error = ?
      WHERE id = ?`,
     [
       input.name ?? null,
@@ -416,9 +442,18 @@ export async function updateRepository(
       input.iconUrl ?? null,
       input.catalogJson,
       Date.now(),
+      input.syncError?.slice(0, 1000) ?? null,
       id,
     ],
   );
+}
+
+export async function setRepositorySyncError(id: string, error: string | null): Promise<void> {
+  const db = await getDb();
+  await db.run(`UPDATE repositories SET sync_error = ? WHERE id = ?`, [
+    error?.slice(0, 1000) ?? null,
+    id,
+  ]);
 }
 
 export async function removeRepository(id: string): Promise<void> {

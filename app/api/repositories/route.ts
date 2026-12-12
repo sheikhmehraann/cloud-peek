@@ -21,6 +21,15 @@ import {
   parseStoredCatalog,
   syncRepository,
 } from "@/lib/plugins/repository";
+import {
+  dismissCommunityRepository,
+  ensureCommunityRepositories,
+  restoreCommunityRepository,
+} from "@/lib/plugins/community";
+import {
+  installCompatiblePlugins,
+  maybeStartCommunitySync,
+} from "@/lib/plugins/sync-all";
 import { AppError } from "@/lib/errors";
 
 export const runtime = "nodejs";
@@ -28,6 +37,7 @@ export const dynamic = "force-dynamic";
 
 const OFFICIAL_URL = "/repo/repository.json";
 const OFFICIAL_STALE_MS = 10 * 60 * 1000;
+const MAX_REPOSITORIES = 500;
 
 function presentRepository(row: RepositoryEntry, syncError: string | null = null) {
   const catalog = parseStoredCatalog(row.catalogJson);
@@ -38,7 +48,7 @@ function presentRepository(row: RepositoryEntry, syncError: string | null = null
     description: row.description,
     iconUrl: row.iconUrl,
     lastSyncedAt: row.lastSyncedAt,
-    syncError,
+    syncError: syncError ?? row.syncError,
     catalog,
   };
 }
@@ -72,9 +82,19 @@ async function loadWithOfficialSync(origin: string) {
 
 export async function GET(request: Request) {
   return route(async () => {
-    const repositories = await loadWithOfficialSync(requestOrigin(request));
+    const origin = requestOrigin(request);
+    let communityError: string | null = null;
+    try {
+      await ensureCommunityRepositories();
+    } catch (error) {
+      communityError = error instanceof Error ? error.message : "Community import failed";
+    }
+    const communitySync = await maybeStartCommunitySync(origin);
+    const repositories = await loadWithOfficialSync(origin);
     return jsonResponse({
       repositories,
+      communitySync,
+      communityError,
       adminProtected: adminProtectionEnabled(),
     });
   });
@@ -90,19 +110,28 @@ export async function POST(request: Request) {
     requireAdmin(request);
     const body = addSchema.parse(await parseJson(request));
     const normalized = normalizeRepositoryUrl(body.url);
+    await restoreCommunityRepository(normalized);
     const existingRows = await listRepositories();
-    if (existingRows.length >= 20 && !existingRows.some((row) => row.url === normalized)) {
-      throw new AppError("Repository limit reached (20)", 409, "repository_limit");
+    if (
+      existingRows.length >= MAX_REPOSITORIES &&
+      !existingRows.some((row) => row.url === normalized)
+    ) {
+      throw new AppError(
+        `Repository limit reached (${MAX_REPOSITORIES})`,
+        409,
+        "repository_limit",
+      );
     }
     const origin = requestOrigin(request);
     const synced = await syncRepository(normalized, origin);
-    await addRepository({
+    const repositoryId = await addRepository({
       url: normalized,
       name: synced.repository.name,
       description: synced.repository.description ?? null,
       iconUrl: synced.repository.iconUrl ?? null,
       catalogJson: JSON.stringify(synced.catalog),
     });
+    await installCompatiblePlugins(repositoryId, synced.catalog, origin).catch(() => 0);
     const repositories = await loadWithOfficialSync(origin);
     return jsonResponse({ repositories, catalog: synced.catalog, adminProtected: adminProtectionEnabled() }, 201);
   });
@@ -120,6 +149,7 @@ export async function DELETE(request: Request) {
       throw new AppError("The official repository cannot be removed", 400, "official_repository");
     }
     await removeRepository(id);
+    await dismissCommunityRepository(repository.url);
     return jsonResponse({ ok: true });
   });
 }
