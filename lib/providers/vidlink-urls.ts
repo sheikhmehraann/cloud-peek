@@ -219,3 +219,43 @@ export function parseHlsMaxHeight(playlist: string): number | null {
     .filter((height) => Number.isFinite(height) && height > 0);
   return heights.length ? Math.max(...heights) : null;
 }
+
+/** The CDN encodes the rendition in the path (`/low/480p/<id>/` or `_0_0_480_h265_`). */
+export function qualityFromPlaylist(playlist: string): string {
+  try {
+    const path = new URL(playlist).pathname;
+    const match =
+      /\/(\d{3,4})p\//.exec(path) ??
+      /[-_](\d{3,4})p?[-_]/i.exec(path) ??
+      /[-_](\d{3,4})_/.exec(path);
+    return match ? `${match[1]}p` : "Auto";
+  } catch {
+    return "Auto";
+  }
+}
+
+/**
+ * What this stream actually tops out at. The manifest is authoritative when it
+ * was read; otherwise the CDN path outranks `playbackMetadata.resolutions`,
+ * which advertises the provider's whole catalogue (a 480p ladder is routinely
+ * listed as 1080p) rather than this stream.
+ */
+export function resolveStreamQuality(
+  manifestHeight: number | null | undefined,
+  playlist: string,
+  advertisedResolutions: string[] | null | undefined,
+): string {
+  const pathQuality = qualityFromPlaylist(playlist);
+  const pathHeight = Number.parseInt(pathQuality, 10);
+  const advertised = (advertisedResolutions ?? [])
+    .map((value) => Number(String(value).replace(/[^\d]/g, "")))
+    .filter((value) => Number.isFinite(value) && value > 0);
+  const height =
+    manifestHeight ??
+    (Number.isFinite(pathHeight)
+      ? pathHeight
+      : advertised.length
+        ? Math.max(...advertised)
+        : null);
+  return height ? `${height}p` : pathQuality;
+}

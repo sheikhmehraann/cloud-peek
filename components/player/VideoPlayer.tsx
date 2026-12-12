@@ -162,10 +162,15 @@ export function VideoPlayer({
   const activeSource = orderedSources[sourceIndex];
   const sourceIndexRef = useRef(sourceIndex);
   sourceIndexRef.current = sourceIndex;
+  const activeSourceRef = useRef(activeSource);
+  activeSourceRef.current = activeSource;
   const autoSwitches = useRef(0);
+  const sourceRetries = useRef(0);
+  const lastSwitchAt = useRef(0);
   const autoplayNext = useRef(false);
   const stallTimer = useRef<number | null>(null);
   const noticeTimer = useRef<number | null>(null);
+  const [attachNonce, setAttachNonce] = useState(0);
 
   const flashNotice = useCallback((message: string) => {
     setNotice(message);
@@ -343,19 +348,53 @@ export function VideoPlayer({
     dashQualityApplied.current = false;
   }, [activeSource?.id]);
 
+  const restartSource = useCallback(
+    (message: string) => {
+      const video = videoRef.current;
+      resumeTime.current = video?.currentTime ?? resumeTime.current;
+      if (stallTimer.current) {
+        window.clearTimeout(stallTimer.current);
+        stallTimer.current = null;
+      }
+      flashNotice(message);
+      setError(null);
+      setWaiting(true);
+      setStarted(true);
+      autoplayNext.current = true;
+      setAttachNonce((value) => value + 1);
+    },
+    [flashNotice],
+  );
+
   const switchSource = useCallback(
     (reason: "stall" | "error"): boolean => {
-      // Skip swarms the server measured as dead: retrying them costs another
-      // ten seconds of black frame per release and never produces a picture.
+      // A stall is not proof the release is dead. Re-attaching the same source
+      // costs a second and keeps the position; walking the list instead threw
+      // away a working direct stream and then chained through unproven
+      // torrents, each of which needed longer to start than the verdict gave.
+      // Two attaches match the edge's own cold-start budget (manifest, init and
+      // the first fragment on a loaded CDN can take half a minute).
+      if (sourceRetries.current < 2) {
+        sourceRetries.current += 1;
+        lastSwitchAt.current = Date.now();
+        restartSource("Reconnecting to this release…");
+        return true;
+      }
       let next = -1;
       for (let index = sourceIndexRef.current + 1; index < orderedSources.length; index++) {
-        if (orderedSources[index].availability !== "dead") {
-          next = index;
-          break;
-        }
+        const candidate = orderedSources[index];
+        if (candidate.availability !== "ready") continue;
+        // Only a source the server measured as able to start now is worth
+        // abandoning the picture for; an unproven torrent can spend minutes
+        // connecting, and that wait is the buffering the viewer complains
+        // about. Remaining sources stay one click away in the menu.
+        next = index;
+        break;
       }
       if (next === -1 || autoSwitches.current >= 8) return false;
       autoSwitches.current += 1;
+      sourceRetries.current = 0;
+      lastSwitchAt.current = Date.now();
       const video = videoRef.current;
       resumeTime.current = video?.currentTime ?? resumeTime.current;
       flashNotice(
@@ -370,7 +409,7 @@ export function VideoPlayer({
       setSourceIndex(next);
       return true;
     },
-    [flashNotice, orderedSources],
+    [flashNotice, orderedSources, restartSource],
   );
 
   const showControls = useCallback(() => {
@@ -436,15 +475,15 @@ export function VideoPlayer({
             },
             retryAttempts: {
               MPD: 3,
-              MediaSegment: 4,
-              InitializationSegment: 3,
+              MediaSegment: 5,
+              InitializationSegment: 4,
               IndexSegment: 3,
             },
             retryIntervals: {
-              MPD: 1000,
-              MediaSegment: 700,
-              InitializationSegment: 700,
-              IndexSegment: 700,
+              MPD: 3000,
+              MediaSegment: 4000,
+              InitializationSegment: 4000,
+              IndexSegment: 1000,
             },
             gaps: { jumpGaps: true, smallGapLimit: 1.5 },
             text: { defaultEnabled: false },
@@ -461,15 +500,10 @@ export function VideoPlayer({
             setAudioTrackId(String(current.index));
           }
         });
-        player.on(MediaPlayer.events.ERROR, () => {
-          if (disposed) return;
-          setWaiting(false);
-          if (!switchSource("error")) {
-            setError(
-              "This DASH source failed. HEVC playback depends on the browser and OS codecs — try another release.",
-            );
-          }
-        });
+        // dash.js reports segment errors here and retries them itself. Its
+        // retry budget is shorter than a cold edge can take, but the player's
+        // own watchdog restarts the attach instead of showing a failure while
+        // the proxy is still working on the same segment.
         player.initialize(video, activeSource.url, false);
       } else if (activeSource.type === "hls") {
         const nativeHls = video.canPlayType("application/vnd.apple.mpegurl");
@@ -509,13 +543,17 @@ export function VideoPlayer({
           hls.attachMedia(video);
           hls.on(Hls.Events.ERROR, (_event, data) => {
             if (!data.fatal) return;
-            if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 1) {
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 2) {
               networkRetries += 1;
               hls?.startLoad();
               return;
             }
-            setError("The stream could not be loaded. It may be offline or blocked upstream.");
-            setWaiting(false);
+            if (!switchSource("error")) {
+              setError(
+                "The stream could not be loaded. It may be offline or blocked upstream.",
+              );
+              setWaiting(false);
+            }
           });
         }
       } else {
@@ -531,6 +569,13 @@ export function VideoPlayer({
           video.removeEventListener("loadedmetadata", apply);
         };
         video.addEventListener("loadedmetadata", apply);
+      }
+
+      // A reconnect must keep the element in the playing state; a paused
+      // element never fires `waiting`, so the stall timer would never re-arm
+      // and the spinner would sit there until the viewer gave up.
+      if (autoplayNext.current) {
+        void video.play().catch(() => undefined);
       }
     };
 
@@ -566,62 +611,7 @@ export function VideoPlayer({
       videoElement.removeAttribute("src");
       videoElement.load();
     };
-  }, [activeSource, switchSource, syncDashTracks, syncHlsTracks]);
-
-  // A source can fail before it ever fires `waiting` (and the next source may
-  // never autoplay because playback was paused by the previous failure). Give
-  // every source an explicit load deadline once the viewer has pressed play:
-  // if no media data arrives in time, move on instead of leaving a frozen
-  // "Connecting" screen forever.
-  useEffect(() => {
-    if (!started || !activeSource) return;
-    const video = videoRef.current;
-    if (!video) return;
-
-    const predicted = activeSource.startupSeconds;
-    // DASH starts through MSE: manifest, init segment and the first media
-    // fragment. On a cold edge that is slower than a torrent handshake, and
-    // abandoning it early is how a working 480p stream used to get replaced by
-    // a dead swarm.
-    const deadline =
-      activeSource.type === "dash"
-        ? 20_000
-        : predicted === undefined
-          ? 7_000
-          : predicted > 100
-            ? 4_000
-            : Math.min(20_000, Math.max(6_000, predicted * 1000 + 4_000));
-
-    let cleared = false;
-    const cleanup = () => {
-      window.clearTimeout(timer);
-      video.removeEventListener("loadeddata", clear);
-      video.removeEventListener("canplay", clear);
-      video.removeEventListener("playing", clear);
-    };
-    const clear = () => {
-      if (cleared) return;
-      cleared = true;
-      cleanup();
-    };
-    const timer = window.setTimeout(() => {
-      if (cleared) return;
-      cleared = true;
-      cleanup();
-      if (video.readyState >= 2) return;
-      if (!switchSource("stall")) {
-        setWaiting(false);
-        setError(
-          "No ranked release started. Other sources stay available — pick one from Playback settings.",
-        );
-      }
-    }, deadline);
-
-    video.addEventListener("loadeddata", clear);
-    video.addEventListener("canplay", clear);
-    video.addEventListener("playing", clear);
-    return clear;
-  }, [activeSource, sourceIndex, started, switchSource]);
+  }, [activeSource, attachNonce, switchSource, syncDashTracks, syncHlsTracks]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -718,19 +708,25 @@ export function VideoPlayer({
     };
     const onWaiting = () => {
       setWaiting(true);
-      // A cold torrent can legitimately take up to a minute to connect; a
-      // mid-playback stall is a real problem much sooner. Never leave the
-      // viewer on a dead spinner: switch to the next ranked release.
+      // A cold torrent can legitimately take up to a minute to connect, and a
+      // direct HTTP segment either lands within seconds or the edge is stuck.
+      // The current source is read through a ref: this listener survives
+      // source switches, so a captured value would belong to the old release.
       clearStallTimer();
-      const predicted = activeSource.startupSeconds;
+      const source = activeSourceRef.current;
+      const predicted = source?.startupSeconds;
       const delay =
-        video.currentTime > 1
-          ? 15_000
-          : predicted && predicted > 100
-            ? 5_000
+        source?.kind === "torrent"
+          ? video.currentTime > 1
+            ? 20_000
             : predicted
-              ? Math.min(30_000, Math.max(15_000, predicted * 1000 + 5_000))
-              : 25_000;
+              ? Math.min(45_000, Math.max(20_000, predicted * 1000 + 5_000))
+              : 35_000
+          : video.seeking
+            ? 25_000
+            : video.currentTime > 1
+              ? 12_000
+              : 20_000;
       stallTimer.current = window.setTimeout(() => {
         setWaiting(false);
         if (!switchSource("stall")) {
@@ -749,6 +745,9 @@ export function VideoPlayer({
     const onPlaying = () => {
       clearStallTimer();
       setWaiting(false);
+      // The failure notice can outlive a source that recovered on its own
+      // retry; once a picture is on screen it must not sit over the film.
+      setError(null);
     };
     const onEndedEvent = () => {
       setEnded(true);
@@ -767,7 +766,7 @@ export function VideoPlayer({
       setWaiting(false);
       if (!switchSource("error")) {
         setError(
-          "Playback failed on this release. Pick another source from Playback settings or refresh the page.",
+          "This release stopped responding. Retry reconnects it at the same position; other sources are in Playback settings.",
         );
       }
     };
@@ -785,18 +784,26 @@ export function VideoPlayer({
         return;
       }
       if (video.currentTime > lastTime + 0.05) {
+        const now = Date.now();
+        // A source that recovered and then played cleanly earns its retries
+        // back; otherwise eight stalls spread over a long film would use up
+        // the failover budget for good.
+        if (now - lastProgressAt > 30_000) sourceRetries.current = 0;
+        if (now - lastSwitchAt.current > 60_000) autoSwitches.current = 0;
         lastTime = video.currentTime;
-        lastProgressAt = Date.now();
+        lastProgressAt = now;
         return;
       }
       // The `waiting` handler owns the normal stall path.
       if (stallTimer.current) return;
-      if (Date.now() - lastProgressAt < 12_000) return;
+      // A cold seek is allowed to fetch for longer than a mid-play stall: the
+      // edge has to seek its own chunk index before it can send anything.
+      if (Date.now() - lastProgressAt < (video.seeking ? 24_000 : 12_000)) return;
       lastProgressAt = Date.now();
       if (!switchSource("stall")) {
         setWaiting(false);
         setError(
-          "This release stopped advancing. Other sources stay available — pick one from Playback settings.",
+          "This release stopped advancing. Retry reconnects it at the same position; other sources are in Playback settings.",
         );
       }
     }, 4_000);
@@ -959,12 +966,24 @@ export function VideoPlayer({
   }, [cycleSubtitles, seekBy, toggleFullscreen, toggleMute, togglePlay]);
 
   function selectSource(index: number) {
+    // Re-picking the source already on screen must not tear down the attach,
+    // and must not rewrite the stored quality from a stray click.
+    if (index === sourceIndex) {
+      setMenu("none");
+      return;
+    }
     const video = videoRef.current;
     resumeTime.current = video?.currentTime ?? 0;
     autoSwitches.current = 0;
+    sourceRetries.current = 0;
+    if (stallTimer.current) {
+      window.clearTimeout(stallTimer.current);
+      stallTimer.current = null;
+    }
     setNotice(null);
     setSourceIndex(index);
     setStarted(true);
+    setWaiting(true);
     setMenu("none");
     const quality = orderedSources[index]?.quality;
     const preference = quality ? qualityPreferenceFromLabel(quality) : null;
@@ -1101,13 +1120,8 @@ export function VideoPlayer({
               type="button"
               onClick={() => {
                 autoSwitches.current = 0;
-                const video = videoRef.current;
-                setError(null);
-                setWaiting(true);
-                if (video) {
-                  video.load();
-                  if (started) void video.play().catch(() => undefined);
-                }
+                sourceRetries.current = 0;
+                restartSource("Reconnecting to this release…");
               }}
               className="btn-primary mt-5 h-11 px-5"
             >

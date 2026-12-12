@@ -9,6 +9,8 @@ import {
   parseHlsMaxHeight,
   parseMpdAudioLanguages,
   parseMpdMaxHeight,
+  qualityFromPlaylist,
+  resolveStreamQuality,
   rewriteHls,
   rewriteMpd,
 } from "@/lib/providers/vidlink-urls";
@@ -204,5 +206,41 @@ describe("manifest language and quality parsing", () => {
       "video/720.m3u8",
     ].join("\n");
     expect(parseHlsAudioLanguages(master)).toEqual(["hin"]);
+  });
+});
+
+describe("stream quality resolution", () => {
+  const PATH_480 =
+    "https://sbcdn7.hakunaymatata.com/low/480p/781894/v1/921323/index.mpd";
+
+  it("reads the rendition out of both CDN path shapes", () => {
+    expect(qualityFromPlaylist(PATH_480)).toBe("480p");
+    expect(
+      qualityFromPlaylist(
+        "https://sbcdn7.hakunaymatata.com/dash/4542007771847348016_0_0_1080_h265_710/index_web.mpd",
+      ),
+    ).toBe("1080p");
+    expect(qualityFromPlaylist("https://sbcdn7.hakunaymatata.com/hls/local.m3u8")).toBe(
+      "Auto",
+    );
+  });
+
+  it("trusts the manifest height over both the path and the advert", () => {
+    expect(resolveStreamQuality(720, PATH_480, ["1080"])).toBe("720p");
+  });
+
+  it("prefers the served path over the provider's advertised ladder", () => {
+    expect(resolveStreamQuality(null, PATH_480, ["1080", "720"])).toBe("480p");
+  });
+
+  it("falls back to the advert only when the path carries no rendition", () => {
+    expect(
+      resolveStreamQuality(null, "https://sbcdn7.hakunaymatata.com/hls/local.m3u8", [
+        "1080",
+      ]),
+    ).toBe("1080p");
+    expect(resolveStreamQuality(null, "https://sbcdn7.hakunaymatata.com/hls/x.m3u8", null)).toBe(
+      "Auto",
+    );
   });
 });

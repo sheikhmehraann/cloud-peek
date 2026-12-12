@@ -1,6 +1,6 @@
 ﻿import { verifyMediaToken, signMediaToken } from "@/lib/media/tokens";
 import { applySegmentTemplate, isVidlinkCdn, rewriteHls, rewriteMpd } from "@/lib/providers/vidlink-urls";
-import { fetchBody, prefetchBody, cachedBody, openSegment } from "@/lib/providers/vidlink-cache";
+import { fetchBody, prefetchBody, cachedBody } from "@/lib/providers/vidlink-cache";
 import { parseByteRange } from "@/lib/torrent/range";
 
 export const runtime = "nodejs";
@@ -103,62 +103,56 @@ export async function GET(request: Request): Promise<Response> {
   if (!isAllowedUpstream(resolved)) return jsonError(403, "This host is not allowed");
 
   const entry = cachedBody(resolved);
-  if (entry) {
-    const range = parseByteRange(request.headers.get("range"), entry.body.length);
-    if (range === "invalid") {
-      return new Response(null, {
-        status: 416,
-        headers: { ...CORS_HEADERS, "content-range": `bytes */${entry.body.length}` },
-      });
-    }
-    const body = range ? entry.body.subarray(range.start, range.end + 1) : entry.body;
-    const responseHeaders: Record<string, string> = {
-      ...CORS_HEADERS,
-      "content-type": entry.contentType,
-      "content-length": String(body.length),
-      "accept-ranges": "bytes",
-      "cache-control": "private, max-age=3600",
-    };
-    if (range) {
-      responseHeaders["content-range"] =
-        `bytes ${range.start}-${range.end}/${entry.body.length}`;
-    }
-    return new Response(new Uint8Array(body), {
-      status: range ? 206 : 200,
-      headers: responseHeaders,
-    });
-  }
+  if (entry) return serveBody(entry, request, resolved);
 
   // Read ahead before waiting on this chunk. The edge's per-request latency
   // dominates a cold title; overlapping the next requests removes it from the
   // critical path.
   const sequence = Number(number);
   if (representation && Number.isInteger(sequence) && sequence > 0) {
-    for (let ahead = 1; ahead <= 6; ahead++) {
+    for (let ahead = 1; ahead <= 5; ahead++) {
       const next = applySegmentTemplate(upstream, representation, String(sequence + ahead));
       if (next && isAllowedUpstream(next)) prefetchBody(next, headers);
     }
   }
 
-  // Cold segment: open a shared download and stream it straight through. The
-  // player and the prewarm ask for the same opening bytes, so they join one
-  // session instead of competing for the same narrow pipe.
-  const opened = await openSegment(resolved, headers);
-  if (!opened) return jsonError(504, "The stream segment timed out");
+  // A cold segment is buffered whole and answered with a real Content-Length.
+  // Truncating a chunked body (the old streaming path) makes dash.js report a
+  // network error it cannot repair; a clean 504 is retried.
+  const fetched = await fetchBody(resolved, headers);
+  if (!fetched) return jsonError(504, "The stream segment timed out");
+  return serveBody(fetched, request, resolved);
+}
 
+function serveBody(
+  entry: NonNullable<ReturnType<typeof cachedBody>>,
+  request: Request,
+  upstreamUrl: string,
+): Response {
+  const range = parseByteRange(request.headers.get("range"), entry.body.length);
+  if (range === "invalid") {
+    return new Response(null, {
+      status: 416,
+      headers: { ...CORS_HEADERS, "content-range": `bytes */${entry.body.length}` },
+    });
+  }
+  const body = range ? entry.body.subarray(range.start, range.end + 1) : entry.body;
   const contentType =
-    opened.contentType === "application/octet-stream" && /\.ts(?:$|\?)/i.test(resolved)
+    entry.contentType === "application/octet-stream" && /\.ts(?:$|\?)/i.test(upstreamUrl)
       ? "video/mp2t"
-      : opened.contentType;
+      : entry.contentType;
   const responseHeaders: Record<string, string> = {
     ...CORS_HEADERS,
     "content-type": contentType,
+    "content-length": String(body.length),
+    "accept-ranges": "bytes",
     "cache-control": "private, max-age=3600",
   };
-  if (opened.contentLength) responseHeaders["content-length"] = String(opened.contentLength);
-
-  return new Response(opened.stream, {
-    status: 200,
+  if (range) {
+    responseHeaders["content-range"] = `bytes ${range.start}-${range.end}/${entry.body.length}`;
+  }
+  return new Response(new Uint8Array(body), {
+    status: range ? 206 : 200,
     headers: responseHeaders,
   });
 }

@@ -116,10 +116,11 @@ Saved progress for the exact profile/media/season/episode is included in the pla
   CDN cookie travels inside the signed token, never in the query string.
 - Vidlink segment cache (`lib/providers/vidlink-cache.ts`): manifest, init and media segments are
   held in memory (96 MB LRU, 10 min TTL). One upstream download per segment is shared by the
-  prewarm and the player, cold segments stream through to the browser instead of waiting for the
-  whole body, cache hits are served locally with Range slicing, and the resolver prewarms the
-  manifest, both init segments and the opening three segments while the watch page is still
-  rendering.
+  prewarm and the player; a cold segment is buffered whole and answered with a real
+  `Content-Length`, because a truncated chunked body is a network error dash.js cannot repair. A
+  30 s body-stall watchdog aborts a wedged edge connection and the fetch retries from zero, cache
+  hits are served locally with Range slicing, and the resolver prewarms the manifest, both init
+  segments and the opening six segments while the watch page is still rendering.
 - Subtitle decoding (UTF-8, UTF-16LE/BE with BOM) and SRT→WebVTT conversion.
 
 ## Providers

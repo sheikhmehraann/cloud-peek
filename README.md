@@ -42,9 +42,12 @@ live GCP project — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the guarde
   chunk is flagged dead, kept for manual retry and skipped by the automatic failover. The watch
   page pre-warms the top source, torrent Range responses are capped at 8 MB and the next 8 MB is
   fetched only after the current chunk completes, the torrent proxy answers 504 within 9–12
-  seconds instead of hanging on an empty swarm, and the player fails over after 15–25 seconds
-  without progress, resumes at the same position and watches for streams that stop advancing
-  without firing `waiting`.
+  seconds instead of hanging on an empty swarm, and the Vidlink proxy buffers each segment whole,
+  retries a wedged upstream and answers with a real `Content-Length` instead of truncating a
+  chunked body. A stall re-attaches the same release twice at the current position before another
+  direct source is considered, and failover only enters a source the server measured as ready;
+  the first re-attach lands within 12 s mid-film, 20 s on start or 25 s for a cold seek, and the
+  watchdog also catches streams that stop advancing without firing `waiting`.
 - **Projection-room interface** — a warm near-black canvas, marquee amber accent and ivory type,
   Instrument Serif display headings against JetBrains Mono labels and Inter body copy, an inset
   billboard hero, poster rails with scroll-aware arrows, a floating glass navigation bar and an

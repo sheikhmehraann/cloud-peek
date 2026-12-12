@@ -16,14 +16,15 @@ import {
  * path as "buffering".
  *
  * This cache holds whole segments in memory, prefetches the next few while the
- * current one streams, and lets the resolver warm a title before the viewer
- * presses play. Segments are immutable for the lifetime of a playlist, so a
- * byte hit is always correct.
+ * player works through the current one, and lets the resolver warm a title
+ * before the viewer presses play. Segments are immutable for the lifetime of a
+ * playlist, so a byte hit is always correct.
  *
  * Downloads are shared sessions, not per-request fetches: the prewarm and the
  * player ask for the same opening segment at the same time, and on a congested
  * edge two copies of a 1.5 MB segment halve the bandwidth that was already the
- * bottleneck.
+ * bottleneck. A body is buffered completely before it is handed to the player,
+ * so a wedged upstream retries from zero instead of truncating a response.
  */
 
 interface CachedBody {
@@ -32,21 +33,7 @@ interface CachedBody {
   expiresAt: number;
 }
 
-interface SegmentListener {
-  push(chunk: Buffer): void;
-  close(): void;
-  error(error: unknown): void;
-}
-
 interface SegmentSession {
-  contentType: string;
-  contentLength: number | null;
-  chunks: Buffer[];
-  done: boolean;
-  listeners: Set<SegmentListener>;
-  ready: Promise<string>;
-  resolveReady: (contentType: string) => void;
-  rejectReady: (error: unknown) => void;
   completion: Promise<CachedBody | null>;
   resolveCompletion: (entry: CachedBody | null) => void;
 }
@@ -55,10 +42,17 @@ const MAX_BYTES = 96 * 1024 * 1024;
 const SEGMENT_TTL_MS = 10 * 60 * 1000;
 const MANIFEST_TTL_MS = 60 * 1000;
 const FETCH_TIMEOUT_MS = 90_000;
+/**
+ * The edge sometimes accepts a segment request and then sends nothing for
+ * minutes. A wedged download must die on its own: the player, the prefetch and
+ * a later retry all join the same session, so without this timeout one bad
+ * connection freezes playback until the 90 s ceiling.
+ */
+const STALL_TIMEOUT_MS = 30_000;
 const PREFETCH_AHEAD = 6;
 const HLS_PREFETCH_AHEAD = 3;
 const MAX_PREFETCHES = 10;
-const FETCH_ATTEMPTS = 3;
+const FETCH_ATTEMPTS = 2;
 
 const bodies = new Map<string, CachedBody>();
 const sessions = new Map<string, SegmentSession>();
@@ -110,20 +104,6 @@ export function storeBody(
   evict();
 }
 
-/**
- * Pass an upstream body through to the client while copying it into the cache.
- * A cold segment starts playing on the first bytes instead of waiting for the
- * whole download, and is instant on a seek or rewatch.
- */
-function bytesStream(body: Buffer): ReadableStream<Uint8Array> {
-  return new ReadableStream<Uint8Array>({
-    start(controller) {
-      controller.enqueue(new Uint8Array(body));
-      controller.close();
-    },
-  });
-}
-
 function sessionFor(
   key: string,
   headers: Record<string, string>,
@@ -132,30 +112,12 @@ function sessionFor(
   const existing = sessions.get(key);
   if (existing) return existing;
 
-  let resolveReady!: (contentType: string) => void;
-  let rejectReady!: (error: unknown) => void;
-  const ready = new Promise<string>((resolve, reject) => {
-    resolveReady = resolve;
-    rejectReady = reject;
-  });
-  // `prefetchBody` starts sessions nobody awaits; an unhandled rejection there
-  // would take the process down on a provider hiccup.
-  ready.catch(() => undefined);
-
   let resolveCompletion!: (entry: CachedBody | null) => void;
   const completion = new Promise<CachedBody | null>((resolve) => {
     resolveCompletion = resolve;
   });
 
   const session: SegmentSession = {
-    contentType: "application/octet-stream",
-    contentLength: null,
-    chunks: [],
-    done: false,
-    listeners: new Set(),
-    ready,
-    resolveReady,
-    rejectReady,
     completion,
     resolveCompletion,
   };
@@ -168,34 +130,52 @@ async function delay(ms: number): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function upstream(
+/**
+ * One cold fetch with a header deadline and a body-stall deadline. The body is
+ * buffered whole: a proxy that streams upstream chunks cannot restart a wedged
+ * transfer without corrupting what the player already received, and dash.js
+ * retries a clean 504 far better than a truncated chunked response.
+ */
+async function fetchOnce(
   key: string,
   headers: Record<string, string>,
-  signal: AbortSignal,
-): Promise<Response> {
-  let lastError: unknown = new Error("Segment request failed");
-  for (let attempt = 1; attempt <= FETCH_ATTEMPTS; attempt++) {
-    try {
-      const response = await fetch(key, {
-        method: "GET",
-        headers,
-        signal,
-        cache: "no-store",
-        redirect: "follow",
-      });
-      if (response.status >= 500 && attempt < FETCH_ATTEMPTS) {
-        await response.body?.cancel();
-        await delay(250 * attempt);
-        continue;
-      }
-      return response;
-    } catch (error) {
-      lastError = error;
-      if (signal.aborted || attempt === FETCH_ATTEMPTS) throw error;
-      await delay(250 * attempt);
+): Promise<{ body: Buffer; contentType: string }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  let idle: ReturnType<typeof setTimeout> | null = null;
+  const armIdle = () => {
+    if (idle) clearTimeout(idle);
+    idle = setTimeout(() => controller.abort(), STALL_TIMEOUT_MS);
+  };
+  armIdle();
+  try {
+    const response = await fetch(key, {
+      method: "GET",
+      headers,
+      signal: controller.signal,
+      cache: "no-store",
+      redirect: "follow",
+    });
+    if (!response.ok && response.status !== 206) {
+      await response.body?.cancel();
+      throw new Error(`Segment returned ${response.status}`);
     }
+    if (!response.body) throw new Error("Segment was empty");
+
+    const contentType = response.headers.get("content-type") ?? "application/octet-stream";
+    const chunks: Buffer[] = [];
+    const reader = response.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      armIdle();
+      chunks.push(Buffer.from(value));
+    }
+    return { body: Buffer.concat(chunks), contentType };
+  } finally {
+    clearTimeout(timer);
+    if (idle) clearTimeout(idle);
   }
-  throw lastError;
 }
 
 async function download(
@@ -204,93 +184,23 @@ async function download(
   headers: Record<string, string>,
   ttlMs: number,
 ): Promise<void> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const response = await upstream(key, headers, controller.signal);
-    if (!response.ok && response.status !== 206) {
-      await response.body?.cancel();
-      throw new Error(`Segment returned ${response.status}`);
-    }
-    if (!response.body) throw new Error("Segment was empty");
-
-    session.contentType = response.headers.get("content-type") ?? "application/octet-stream";
-    const length = Number(response.headers.get("content-length"));
-    session.contentLength = Number.isFinite(length) && length > 0 ? length : null;
-    session.resolveReady(session.contentType);
-
-    const reader = response.body.getReader();
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const chunk = Buffer.from(value);
-      session.chunks.push(chunk);
-      // One broken consumer must not stop the download for the others.
-      for (const listener of session.listeners) {
-        try {
-          listener.push(chunk);
-        } catch {
-          session.listeners.delete(listener);
-        }
-      }
-    }
-
-    const body = Buffer.concat(session.chunks);
-    storeBody(key, body, session.contentType, ttlMs);
-    session.done = true;
-    for (const listener of session.listeners) {
+    for (let attempt = 1; attempt <= FETCH_ATTEMPTS; attempt++) {
       try {
-        listener.close();
+        const { body, contentType } = await fetchOnce(key, headers);
+        storeBody(key, body, contentType, ttlMs);
+        session.resolveCompletion({ body, contentType, expiresAt: Date.now() + ttlMs });
+        return;
       } catch {
-        // Consumer already gone.
+        // A prefetch nobody awaits must never reject: the next request starts
+        // a fresh session once this one leaves the map.
+        if (attempt < FETCH_ATTEMPTS) await delay(250 * attempt);
       }
     }
-    session.listeners.clear();
-    session.resolveCompletion({
-      body,
-      contentType: session.contentType,
-      expiresAt: Date.now() + ttlMs,
-    });
-  } catch (error) {
-    session.rejectReady(error);
-    for (const listener of session.listeners) {
-      try {
-        listener.error(error);
-      } catch {
-        // Consumer already gone.
-      }
-    }
-    session.listeners.clear();
     session.resolveCompletion(null);
   } finally {
-    clearTimeout(timer);
     sessions.delete(key);
   }
-}
-
-function subscribe(session: SegmentSession): ReadableStream<Uint8Array> {
-  let listener: SegmentListener | null = null;
-  return new ReadableStream<Uint8Array>({
-    start(controller) {
-      listener = {
-        push: (chunk) => controller.enqueue(new Uint8Array(chunk)),
-        close: () => controller.close(),
-        error: (error) => controller.error(error),
-      };
-      // A late joiner replays what already arrived so the segment stays whole.
-      for (const chunk of session.chunks) {
-        controller.enqueue(new Uint8Array(chunk));
-      }
-      if (session.done) {
-        controller.close();
-        return;
-      }
-      session.listeners.add(listener);
-    },
-    cancel() {
-      if (listener) session.listeners.delete(listener);
-    },
-  });
 }
 
 /** Fetch once per key: concurrent readers share the same download. */
@@ -302,28 +212,6 @@ export function fetchBody(
   const hit = cachedBody(key);
   if (hit) return Promise.resolve(hit);
   return sessionFor(key, headers, ttlMs).completion;
-}
-
-/**
- * Open a segment for streaming. Reuses an in-flight download when one exists,
- * so the player and the prewarm never pull the same bytes twice.
- */
-export async function openSegment(
-  key: string,
-  headers: Record<string, string>,
-  ttlMs = SEGMENT_TTL_MS,
-): Promise<{ stream: ReadableStream<Uint8Array>; contentType: string; contentLength: number | null } | null> {
-  const hit = cachedBody(key);
-  if (hit) return { stream: bytesStream(hit.body), contentType: hit.contentType, contentLength: hit.body.length };
-
-  const session = sessionFor(key, headers, ttlMs);
-  let contentType: string;
-  try {
-    contentType = await session.ready;
-  } catch {
-    return null;
-  }
-  return { stream: subscribe(session), contentType, contentLength: session.contentLength };
 }
 
 /** Fetch in the background, bounded so read-ahead cannot starve playback. */

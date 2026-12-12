@@ -3,7 +3,7 @@ import { TtlCache, cachedFetch } from "@/lib/cache";
 import { signMediaToken } from "@/lib/media/tokens";
 import { fetchJson } from "@/lib/http";
 import { inspectVidlinkManifest, prewarmVidlink } from "@/lib/providers/vidlink-cache";
-import { isVidlinkCdn } from "@/lib/providers/vidlink-urls";
+import { isVidlinkCdn, resolveStreamQuality } from "@/lib/providers/vidlink-urls";
 
 const ENC_ENDPOINT = "https://enc-dec.app/api/enc-vidlink";
 const API_BASE = "https://vidlink.pro";
@@ -70,27 +70,6 @@ async function encryptedId(tmdbId: string): Promise<string | null> {
   });
 }
 
-/** The CDN encodes the rendition in the path (`/low/480p/<id>/` or `_0_0_480_h265_`). */
-function qualityFromPlaylist(playlist: string): string {
-  try {
-    const path = new URL(playlist).pathname;
-    const match =
-      /\/(\d{3,4})p\//.exec(path) ??
-      /[-_](\d{3,4})p?[-_]/i.exec(path) ??
-      /[-_](\d{3,4})_/.exec(path);
-    return match ? `${match[1]}p` : "Auto";
-  } catch {
-    return "Auto";
-  }
-}
-
-function advertisedHeight(resolutions: string[] | null | undefined): number | null {
-  const heights = (resolutions ?? [])
-    .map((value) => Number(String(value).replace(/[^\d]/g, "")))
-    .filter((value) => Number.isFinite(value) && value > 0);
-  return heights.length ? Math.max(...heights) : null;
-}
-
 async function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -153,15 +132,21 @@ async function fetchPlayback(
   // source a real resolution and its audio languages, and prewarms the first
   // chunks while the viewer is still on the details panel. A cold edge can
   // take eight seconds to answer, and the watch page must not wait that long:
-  // the wait stays short, the path still carries the rendition, and the player
-  // reads the authoritative track list from the manifest it loads anyway.
+  // the wait stays short, the CDN path still carries the rendition, and the
+  // player reads the authoritative track list from the manifest it loads.
   const originHeaders = { ...PLAYER_HEADERS, ...(stream.playlistHeaders ?? {}) };
   const inspection = inspectVidlinkManifest(playlist, originHeaders);
   prewarmVidlink(playlist, originHeaders, inspection);
   const info = await within(inspection, 3_500);
 
-  const height = info?.maxHeight ?? advertisedHeight(stream.playbackMetadata?.resolutions);
-  const quality = height ? `${height}p` : qualityFromPlaylist(playlist);
+  // `playbackMetadata.resolutions` advertises the provider's full catalogue,
+  // not this stream: a 480p ladder is routinely listed as 1080p. The manifest
+  // wins when it was read; otherwise the CDN path carries the real rendition.
+  const quality = resolveStreamQuality(
+    info?.maxHeight,
+    playlist,
+    stream.playbackMetadata?.resolutions,
+  );
 
   const captions = (stream.captions ?? [])
     .map((caption) => ({
