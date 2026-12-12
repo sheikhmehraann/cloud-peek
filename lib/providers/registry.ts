@@ -5,6 +5,7 @@ import { tedProvider } from "@/lib/providers/ted";
 import { wikimediaProvider } from "@/lib/providers/wikimedia";
 import { createPluginProvider } from "@/lib/plugins/provider";
 import { ensureOfficialPlugin } from "@/lib/plugins/seed";
+import { ensureCommunityRepositoriesOnce } from "@/lib/plugins/community";
 import { listInstalledPlugins, getDisabledProviderIds } from "@/lib/db/queries";
 import type { Provider } from "@/lib/providers/types";
 import { errorMessage } from "@/lib/errors";
@@ -31,6 +32,11 @@ const globalForRegistry = globalThis as unknown as { __cloudPeekRegistry?: Regis
 const registryGlobal: RegistryGlobal = (globalForRegistry.__cloudPeekRegistry ??= {});
 
 async function buildSnapshot(): Promise<RegistrySnapshot> {
+  // Import the community directory on the first request so repositories are
+  // present by default even before the Providers page is opened.
+  void ensureCommunityRepositoriesOnce().catch((error) => {
+    console.warn(`[plugins] community import failed: ${errorMessage(error)}`);
+  });
   await ensureOfficialPlugin();
   const [installed, disabledIds] = await Promise.all([
     listInstalledPlugins(true),

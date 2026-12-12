@@ -23,7 +23,7 @@ import {
 } from "@/lib/plugins/repository";
 import {
   dismissCommunityRepository,
-  ensureCommunityRepositories,
+  ensureCommunityRepositoriesOnce,
   restoreCommunityRepository,
 } from "@/lib/plugins/community";
 import {
@@ -85,7 +85,7 @@ export async function GET(request: Request) {
     const origin = requestOrigin(request);
     let communityError: string | null = null;
     try {
-      await ensureCommunityRepositories();
+      await ensureCommunityRepositoriesOnce();
     } catch (error) {
       communityError = error instanceof Error ? error.message : "Community import failed";
     }

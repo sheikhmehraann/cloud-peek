@@ -188,6 +188,22 @@ export interface CommunitySeedResult {
   warning: string | null;
 }
 
+let seedPromise: Promise<CommunitySeedResult> | null = null;
+
+/**
+ * Process-wide guard so every request does not retry the network index while
+ * the first import is still running. A failed import is retried later.
+ */
+export function ensureCommunityRepositoriesOnce(): Promise<CommunitySeedResult> {
+  if (!seedPromise) {
+    seedPromise = ensureCommunityRepositories().catch((error) => {
+      seedPromise = null;
+      throw error;
+    });
+  }
+  return seedPromise;
+}
+
 async function readDismissed(): Promise<Set<string>> {
   try {
     const raw = await getAppSetting(DISMISSED_KEY);
