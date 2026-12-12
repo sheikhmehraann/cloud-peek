@@ -16,6 +16,15 @@ live GCP project — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the guarde
 
 ## What works
 
+- **Worldwide catalogue** — every movie and series in the IMDb catalogue through the open Stremio
+  addon protocol. Cinemeta supplies posters, ratings and episodes; Torrentio supplies playable
+  sources in every language; OpenSubtitles v3 supplies subtitles. All three are installed and
+  enabled on first run, and any other addon manifest URL can be added from Settings.
+- **Real playback** — MP4 torrents stream straight to the browser with Range seeking. MKV and AVI
+  releases are remuxed to fragmented MP4 on the fly: video is copied untouched and audio is
+  converted to AAC, so Chromium and Safari can play them. The torrent engine caches pieces in
+  `.data/torrents`, pre-warms the best source when the watch page opens, and also plays HLS and
+  direct addon streams.
 - **Providers** — four built-in public-media libraries: Internet Archive (public-domain films,
   silent era, sci-fi, classic TV, cartoons), Wikimedia Commons (freely licensed films and
   animation), NASA (missions, launches and documentaries) and TED (technology, science, design,
@@ -45,7 +54,9 @@ live GCP project — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the guarde
 
 ## Quick start
 
-Requirements: Node.js 22.5+ (Node 24+ recommended for unflagged `node:sqlite`) and npm.
+Requirements: Node.js 22.5+ (Node 24+ recommended for unflagged `node:sqlite`) and npm. MKV remuxing
+uses ffmpeg: `ffmpeg-static` is installed automatically, and a local `.tools/ffmpeg` binary or
+`FFMPEG_PATH` is used when that package cannot download one.
 
 The simplest path builds and runs the production app, opens the browser and keeps a stable local
 secret:
@@ -56,10 +67,11 @@ npm run start:local
 ```
 
 Open <http://localhost:3000>. With no configuration Cloud Peek creates `./.data/cloudpeek.db`, uses
-SQLite, enables Internet Archive, Wikimedia Commons, NASA and TED, and installs the bundled
-`Open Movies` web plugin on first boot, so every provider is ready without setup. The database path
-is pinned to the project root even when the production server runs from `.next/standalone`. Use
-`npm run start:local -- --build` to force a rebuild and `-- --port 3200` to change the port.
+SQLite, enables the worldwide addon catalogue (Cinemeta, Torrentio, OpenSubtitles v3) plus Internet
+Archive, Wikimedia Commons, NASA and TED, and installs the bundled `Open Movies` web plugin on
+first boot, so every provider is ready without setup. The database path is pinned to the project
+root even when the production server runs from `.next/standalone`. Use `npm run start:local --
+--build` to force a rebuild and `-- --port 3200` to change the port.
 
 For development with hot reload:
 
@@ -92,6 +104,9 @@ npm run smoke -- --base http://localhost:3000
 | `DATABASE_URL` | No | `sqlite:./.data/cloudpeek.db` or a Postgres URL. Empty means local SQLite. |
 | `SQLITE_PATH` | No | Overrides the SQLite file path. |
 | `ADMIN_TOKEN` | Production | When set, all provider/plugin/repository mutations require `x-admin-token`. |
+| `FFMPEG_PATH` | No | Path to an ffmpeg binary for MKV remuxing. Defaults to `ffmpeg-static`, then `.tools/ffmpeg`, then `ffmpeg` on `PATH`. |
+| `TORRENT_PATH` | No | Where the torrent engine caches pieces. Defaults to `.data/torrents`. |
+| `TORRENT_DISABLE` | No | Set `true` to disable the torrent engine and expose only direct/HLS addon streams. |
 | `COMMUNITY_AUTO_IMPORT` | No | Set `false` to stop importing the official CloudStream repository index on first visit. Default `true`. |
 | `COMMUNITY_AUTO_SYNC` | No | Set `false` to stop the background catalogue sync. Default `true`. |
 | `NEXT_PUBLIC_SITE_URL` | Production | Public origin, e.g. `https://cloudpeek.example.com`. |

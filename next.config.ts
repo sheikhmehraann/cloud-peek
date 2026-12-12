@@ -20,7 +20,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   reactStrictMode: true,
-  serverExternalPackages: ["pg"],
+  serverExternalPackages: ["pg", "torrent-stream", "ffmpeg-static"],
   allowedDevOrigins: developmentOrigins(),
   experimental: {
     serverActions: {

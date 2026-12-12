@@ -2,7 +2,8 @@ import "server-only";
 import { TtlCache, cachedFetch } from "@/lib/cache";
 import { AppError, ProviderError, ValidationError } from "@/lib/errors";
 import { decodeMediaKey, encodeMediaKey } from "@/lib/media/id";
-import { proxiedUrl } from "@/lib/media/tokens";
+import { proxiedUrl, signMediaToken } from "@/lib/media/tokens";
+import { decodeTorrentTarget, prewarmTorrent } from "@/lib/torrent/engine";
 import { hostMatchesAllowlist } from "@/lib/net/ssrf";
 import { withTimeout } from "@/lib/async";
 import { getActiveProvider, getProviderRegistry } from "@/lib/providers/registry";
@@ -246,6 +247,10 @@ export interface SignedStream {
   quality: string;
   label: string;
   type: StreamSource["type"];
+  kind: "http" | "torrent";
+  note?: string;
+  languages?: string;
+  streamTitle?: string;
 }
 
 export interface SignedSubtitle {
@@ -330,15 +335,50 @@ export async function getPlayback(
     throw new ProviderError(error instanceof Error ? error.message : "No streams were found");
   }
 
+  let firstTorrentTarget: string | null = null;
   const sources: SignedStream[] = streams.sources
-    .filter((source) => assertAllowedUrl(source.url, provider, "stream"))
-    .map((source) => ({
-      id: source.id,
-      url: proxiedUrl(source.url, provider.manifest.id, "stream", provider.allowedMediaHosts),
-      quality: source.quality,
-      label: source.label,
-      type: source.type,
-    }));
+    .map((source): SignedStream | null => {
+      const kind = source.kind === "torrent" ? "torrent" : "http";
+      if (kind === "torrent") {
+        if (!source.url || source.url.length > 3800) return null;
+        if (!firstTorrentTarget) firstTorrentTarget = source.url;
+        const token = signMediaToken(source.url, "torrent", "stream", 4 * 60 * 60);
+        return {
+          id: source.id,
+          url: `/api/torrent?token=${encodeURIComponent(token)}`,
+          quality: source.quality,
+          label: source.label,
+          type: source.type,
+          kind,
+          note: source.note,
+          languages: source.languages,
+          streamTitle: source.streamTitle,
+        } satisfies SignedStream;
+      }
+      if (!assertAllowedUrl(source.url, provider, "stream")) return null;
+      return {
+        id: source.id,
+        url: proxiedUrl(source.url, provider.manifest.id, "stream", provider.allowedMediaHosts),
+        quality: source.quality,
+        label: source.label,
+        type: source.type,
+        kind,
+        note: source.note,
+        languages: source.languages,
+        streamTitle: source.streamTitle,
+      } satisfies SignedStream;
+    })
+    .filter((source): source is SignedStream => source !== null);
+
+  // Warm the most relevant torrent while the page renders, so pressing play
+  // does not pay the full metadata + piece-discovery cost.
+  if (firstTorrentTarget) {
+    try {
+      prewarmTorrent(decodeTorrentTarget(firstTorrentTarget));
+    } catch {
+      // Prewarming is best-effort.
+    }
+  }
 
   if (sources.length === 0) {
     throw new ProviderError("No playable sources passed this provider's domain checks");

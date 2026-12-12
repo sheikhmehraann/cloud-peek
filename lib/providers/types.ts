@@ -52,6 +52,8 @@ export interface MediaDetails extends MediaSummary {
   runtimeMinutes?: number | null;
   seasons?: Season[];
   trailerUrl?: string | null;
+  /** IMDb id when the provider is catalogue-backed. */
+  imdbId?: string | null;
   /** Opaque, server-side payload used to resolve streams. Never sent to clients. */
   streamData?: string;
 }
@@ -62,6 +64,14 @@ export interface StreamSource {
   quality: string;
   label: string;
   type: "mp4" | "webm" | "hls";
+  /** `torrent` sources carry an encoded torrent target instead of a URL. */
+  kind?: "http" | "torrent";
+  /** File name or extra source note shown in the player. */
+  note?: string;
+  /** Detected audio/subtitle languages, when the addon reports them. */
+  languages?: string;
+  /** Second line from the source addon, used for the detail popover. */
+  streamTitle?: string;
 }
 
 export interface SubtitleSource {

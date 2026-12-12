@@ -45,6 +45,10 @@ export interface PlaybackData {
     quality: string;
     label: string;
     type: StreamSource["type"];
+    kind?: "http" | "torrent";
+    note?: string;
+    languages?: string;
+    streamTitle?: string;
   }>;
   subtitles: Array<{
     id: string;
@@ -175,6 +179,33 @@ export interface AppSettingsData {
   adminProtected: boolean;
   cloudRun: string | null;
   region: string | null;
+}
+
+export interface AddonView {
+  id: string;
+  url: string;
+  enabled: boolean;
+  createdAt: number;
+  name: string;
+  version: string;
+  description: string | null;
+  logo: string | null;
+  types: string[];
+  catalogs: Array<{ type: string; id: string; name: string }>;
+  capabilities: {
+    catalog: boolean;
+    meta: boolean;
+    stream: boolean;
+    subtitles: boolean;
+  };
+  p2p: boolean;
+}
+
+export interface AddonsData {
+  addons: AddonView[];
+  adminProtected: boolean;
+  suggested: Array<{ url: string; name: string; description: string }>;
+  torrentEngine: "enabled" | "disabled";
 }
 
 export interface HealthData {

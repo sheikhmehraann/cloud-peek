@@ -429,7 +429,14 @@ export function VideoPlayer({
 
       {waiting && !error && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black/10">
-          <LoaderCircle className="size-11 spinner text-accent" />
+          <div className="flex flex-col items-center gap-3">
+            <LoaderCircle className="size-11 spinner text-accent" />
+            {activeSource?.kind === "torrent" && (
+              <p className="max-w-xs rounded-full bg-black/70 px-4 py-1.5 text-center text-[0.7rem] leading-5 text-mist/80">
+                Building the torrent stream — first play can take 10–30 seconds.
+              </p>
+            )}
+          </div>
         </div>
       )}
 

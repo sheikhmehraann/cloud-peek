@@ -67,7 +67,7 @@ async function main() {
   const providers = await json("/api/providers");
   const enabled = providers.providers.filter((entry) => entry.enabled);
   record("providers listed", providers.providers.length > 0, `${enabled.length} enabled`);
-  const requiredProviders = ["internet-archive", "wikimedia-commons", "nasa", "ted"];
+  const requiredProviders = ["stremio", "internet-archive", "wikimedia-commons", "nasa", "ted"];
   const providerIds = new Set(providers.providers.map((entry) => entry.id));
   record(
     "built-in providers registered",
@@ -88,6 +88,95 @@ async function main() {
     record("home provider errors", false, home.providerErrors.map((e) => e.providerId).join(", "));
   } else {
     record("home provider errors", true, "none");
+  }
+
+  // ---- worldwide addon catalogue ------------------------------------------
+  const addons = await json("/api/addons", {}, 120_000);
+  const addonNames = addons.addons.map((entry) => entry.name);
+  record(
+    "default addons installed",
+    ["Cinemeta", "Torrentio", "OpenSubtitles v3"].every((name) => addonNames.includes(name)),
+    addonNames.join(", "),
+  );
+  record(
+    "addons enabled",
+    addons.addons.length >= 3 && addons.addons.every((entry) => entry.enabled),
+    `${addons.addons.length} addons`,
+  );
+  record(
+    "torrent engine",
+    addons.torrentEngine === "enabled",
+    addons.torrentEngine,
+  );
+
+  const worldwideShelves = home.shelves.filter((shelf) => shelf.provider.id === "stremio");
+  record(
+    "worldwide catalogue shelves",
+    worldwideShelves.length >= 3,
+    `${worldwideShelves.length} shelves`,
+  );
+
+  const worldwideSearch = await json("/api/search?q=Interstellar&type=movie&page=1", {}, 120_000);
+  const worldwideItem = worldwideSearch.items.find(
+    (item) => item.provider.id === "stremio" && /interstellar/i.test(item.title),
+  );
+  record("worldwide search", Boolean(worldwideItem), worldwideItem?.title ?? "missing");
+
+  if (worldwideItem) {
+    const worldwideDetails = await json(
+      `/api/media?key=${encodeURIComponent(worldwideItem.key)}`,
+      {},
+      120_000,
+    );
+    record(
+      "worldwide details",
+      Boolean(worldwideDetails.media?.title) && worldwideDetails.media.genres.length > 0,
+      `${worldwideDetails.media.title} · ${worldwideDetails.media.rating ?? "?"}/10`,
+    );
+    const worldwideStreams = await json(
+      `/api/streams?key=${encodeURIComponent(worldwideItem.key)}`,
+      {},
+      180_000,
+    );
+    record(
+      "worldwide streams",
+      worldwideStreams.sources.length > 0,
+      `${worldwideStreams.sources.length} sources, ${worldwideStreams.subtitles.length} subtitles`,
+    );
+    record(
+      "worldwide sources are signed",
+      worldwideStreams.sources.every(
+        (source) =>
+          source.url.startsWith("/api/torrent?token=") || source.url.startsWith("/api/stream?token="),
+      ),
+      worldwideStreams.sources[0]?.quality ?? "none",
+    );
+
+    if (process.env.SMOKE_TORRENT === "1") {
+      const torrentSource = worldwideStreams.sources.find(
+        (source) => source.kind === "torrent" && /\.mp4$/i.test(source.note ?? ""),
+      );
+      if (!torrentSource) {
+        skip("torrent playback", "no MP4 torrent source returned");
+      } else {
+        try {
+          const streamResponse = await call(
+            torrentSource.url,
+            { headers: { range: "bytes=0-131071" } },
+            240_000,
+          );
+          const bytes = Buffer.from(await streamResponse.arrayBuffer());
+          const isMp4 = bytes.length > 8 && bytes.subarray(4, 8).toString("latin1") === "ftyp";
+          record(
+            "torrent playback bytes",
+            streamResponse.ok && isMp4 && bytes.length > 1000,
+            `HTTP ${streamResponse.status}, ${bytes.length} bytes, mp4=${isMp4}`,
+          );
+        } catch (error) {
+          record("torrent playback bytes", false, error.message);
+        }
+      }
+    }
   }
 
   const search = await json("/api/search?q=His%20Girl%20Friday", {}, 180_000);

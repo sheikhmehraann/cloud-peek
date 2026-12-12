@@ -1,0 +1,182 @@
+import { describe, expect, it } from "vitest";
+import {
+  decodeStremioItem,
+  directSources,
+  encodeStremioItem,
+  episodesFromVideos,
+  languagesOf,
+  parseRuntimeMinutes,
+  qualityOf,
+  summaryFromMeta,
+  torrentSources,
+} from "@/lib/providers/stremio-parse";
+import {
+  addonHasResource,
+  normalizeAddonUrl,
+  parseStoredManifest,
+} from "@/lib/addons/schema";
+import { parseByteRange } from "@/lib/torrent/range";
+
+describe("Stremio item ids", () => {
+  it("round-trips movie and series ids", () => {
+    expect(encodeStremioItem("movie", "tt0816692")).toBe("mv:tt0816692");
+    expect(encodeStremioItem("series", "tt0903747")).toBe("sr:tt0903747");
+    expect(decodeStremioItem("mv:tt0816692")).toEqual({ kind: "movie", imdb: "tt0816692" });
+    expect(decodeStremioItem("sr:tt0903747")).toEqual({ kind: "series", imdb: "tt0903747" });
+  });
+
+  it("rejects unknown or malformed ids", () => {
+    expect(decodeStremioItem("tt0816692")).toBeNull();
+    expect(decodeStremioItem("mv:not-an-imdb-id")).toBeNull();
+    expect(decodeStremioItem("sr:")).toBeNull();
+  });
+});
+
+describe("Stremio metadata conversion", () => {
+  it("builds a summary with year and poster", () => {
+    const summary = summaryFromMeta(
+      {
+        id: "tt0816692",
+        name: "Interstellar",
+        poster: "https://images.metahub.space/poster/medium/tt0816692/img",
+        releaseInfo: "2014",
+      },
+      "movie",
+    );
+    expect(summary.itemId).toBe("mv:tt0816692");
+    expect(summary.type).toBe("movie");
+    expect(summary.year).toBe(2014);
+  });
+
+  it("groups episode videos into numbered seasons", () => {
+    const seasons = episodesFromVideos([
+      { id: "tt0903747:1:2", name: "Cat's in the Bag...", season: 1, episode: 2 },
+      { id: "tt0903747:1:1", name: "Pilot", season: 1, episode: 1 },
+      { id: "tt0903747:2:1", name: "Seven Thirty-Seven", season: 2, episode: 1 },
+      { id: "tt0903747:0:1", name: "Special", season: 0, episode: 1 },
+      { id: "tt0903747:1:3", name: "No number", season: 1 },
+    ]);
+    expect(seasons?.map((season) => season.number)).toEqual([0, 1, 2]);
+    expect(seasons?.[1].episodes.map((episode) => episode.number)).toEqual([1, 2]);
+  });
+
+  it("parses runtimes from IMDb style strings", () => {
+    expect(parseRuntimeMinutes("2h 49min")).toBe(169);
+    expect(parseRuntimeMinutes("148 min")).toBe(148);
+    expect(parseRuntimeMinutes("148")).toBe(148);
+    expect(parseRuntimeMinutes("")).toBeNull();
+  });
+});
+
+describe("Stremio stream classification", () => {
+  const hash = "89599bf4dc369a3a8eca26411c5ccf922d78b486";
+
+  it("ranks MP4/H.264 sources ahead of HEVC releases", () => {
+    const sources = torrentSources([
+      {
+        name: "Torrentio\n4k DV | HDR10+",
+        title: "Interstellar 2014 2160p REMUX DV HDR10+\n👤 246 💾 95.63 GB ⚙️ TorrentGalaxy",
+        infoHash: hash,
+        fileIdx: 2,
+        behaviorHints: { filename: "Interstellar.2014.2160p.REMUX.DV.HDR10+.mkv" },
+        sources: ["tracker:udp://tracker.opentrackr.org:1337/announce"],
+      },
+      {
+        name: "Torrentio\n1080p",
+        title: "Interstellar 2014 1080p BluRay x264\n👤 120 💾 2.4 GB ⚙️ YTS",
+        infoHash: "d8d05ebec7303f05a7243986e8c7d0e201b0ac0d",
+        fileIdx: 0,
+        behaviorHints: { filename: "Interstellar.2014.1080p.BluRay.x264.YIFY.mp4" },
+        sources: ["tracker:udp://open.stealth.si:80/announce"],
+      },
+    ]);
+    expect(sources).toHaveLength(2);
+    expect(sources[0].note).toContain(".mp4");
+    expect(sources[0].quality).toBe("1080p");
+    expect(sources[0].kind).toBe("torrent");
+    expect(sources[0].label).toContain("1080p");
+    expect(sources[1].label).toContain("HEVC");
+    expect(sources[1].quality).toContain("remux");
+  });
+
+  it("ignores torrent entries without a hash and de-duplicates", () => {
+    const sources = torrentSources([
+      { name: "no hash", title: "Nothing", url: "https://example.com/a.mp4" },
+      {
+        infoHash: hash,
+        fileIdx: 1,
+        behaviorHints: { filename: "Movie.mp4" },
+      },
+      {
+        infoHash: hash,
+        fileIdx: 1,
+        behaviorHints: { filename: "Movie.mp4" },
+      },
+    ]);
+    expect(sources).toHaveLength(1);
+  });
+
+  it("keeps direct HTTP and HLS streams", () => {
+    const sources = directSources([
+      { name: "1080p", url: "https://cdn.example.com/movie.mp4" },
+      { name: "Auto", url: "https://cdn.example.com/live/index.m3u8" },
+      { name: "Broken", url: "ftp://example.com/movie.mp4" },
+    ]);
+    expect(sources).toHaveLength(2);
+    expect(sources[0].kind).toBe("http");
+    expect(sources[1].type).toBe("hls");
+  });
+
+  it("labels quality and languages", () => {
+    expect(qualityOf("Movie 2160p UHD")).toBe("4K");
+    expect(qualityOf("Movie 720p")).toBe("720p");
+    expect(qualityOf("Movie CAM")).toBe("CAM");
+    expect(languagesOf("🇬🇧 / HIN")).toBe("HIN");
+    expect(languagesOf("no tags")).toBe("");
+  });
+});
+
+describe("addon manifest helpers", () => {
+  it("normalises manifest URLs to their base", () => {
+    expect(normalizeAddonUrl("https://v3-cinemeta.strem.io/manifest.json").url).toBe(
+      "https://v3-cinemeta.strem.io",
+    );
+    expect(normalizeAddonUrl("https://v3-cinemeta.strem.io/").url).toBe(
+      "https://v3-cinemeta.strem.io",
+    );
+    expect(() => normalizeAddonUrl("ftp://example.com")).toThrow();
+  });
+
+  it("detects resources and parses stored manifests", () => {
+    const manifest = parseStoredManifest(
+      JSON.stringify({
+        id: "com.linvo.cinemeta",
+        version: "3.0.14",
+        name: "Cinemeta",
+        types: ["movie", "series"],
+        resources: ["catalog", { name: "meta", types: ["movie"] }],
+        catalogs: [{ type: "movie", id: "top" }],
+      }),
+    );
+    expect(manifest).not.toBeNull();
+    expect(addonHasResource(manifest!, "catalog")).toBe(true);
+    expect(addonHasResource(manifest!, "meta")).toBe(true);
+    expect(addonHasResource(manifest!, "stream")).toBe(false);
+    expect(parseStoredManifest("{")).toBeNull();
+  });
+});
+
+describe("byte ranges", () => {
+  it("parses closed, open and suffix ranges", () => {
+    expect(parseByteRange("bytes=0-1023", 10_000)).toEqual({ start: 0, end: 1023 });
+    expect(parseByteRange("bytes=100-", 10_000)).toEqual({ start: 100, end: 9999 });
+    expect(parseByteRange("bytes=-500", 10_000)).toEqual({ start: 9500, end: 9999 });
+    expect(parseByteRange(null, 10_000)).toBeNull();
+  });
+
+  it("rejects unsatisfiable ranges", () => {
+    expect(parseByteRange("bytes=10000-", 10_000)).toBe("invalid");
+    expect(parseByteRange("bytes=5-1", 10_000)).toBe("invalid");
+    expect(parseByteRange("bytes=abc", 10_000)).toBe("invalid");
+  });
+});

@@ -171,6 +171,13 @@ const MIGRATION_STATEMENTS = [
     installed_at BIGINT NOT NULL,
     updated_at BIGINT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS addons (
+    id TEXT PRIMARY KEY,
+    url TEXT NOT NULL UNIQUE,
+    manifest_json TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at BIGINT NOT NULL
+  )`,
 ];
 
 async function migrate(adapter: DbAdapter): Promise<DbAdapter> {

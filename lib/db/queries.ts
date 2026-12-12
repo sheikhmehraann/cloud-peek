@@ -464,6 +464,79 @@ export async function removeRepository(id: string): Promise<void> {
   ]);
 }
 
+export interface AddonRow {
+  id: string;
+  url: string;
+  manifest_json: string;
+  enabled: number | string;
+  created_at: number | string;
+}
+
+export interface AddonEntry {
+  id: string;
+  url: string;
+  manifestJson: string;
+  enabled: boolean;
+  createdAt: number;
+}
+
+function mapAddon(row: AddonRow): AddonEntry {
+  return {
+    id: row.id,
+    url: row.url,
+    manifestJson: row.manifest_json,
+    enabled: toNumber(row.enabled) === 1,
+    createdAt: toNumber(row.created_at),
+  };
+}
+
+export async function listAddons(): Promise<AddonEntry[]> {
+  const db = await getDb();
+  const rows = await db.all<AddonRow>(`SELECT * FROM addons ORDER BY created_at ASC`);
+  return rows.map(mapAddon);
+}
+
+export async function getAddon(id: string): Promise<AddonEntry | null> {
+  const db = await getDb();
+  const row = await db.get<AddonRow>(`SELECT * FROM addons WHERE id = ?`, [id]);
+  return row ? mapAddon(row) : null;
+}
+
+export async function getAddonByUrl(url: string): Promise<AddonEntry | null> {
+  const db = await getDb();
+  const row = await db.get<AddonRow>(`SELECT * FROM addons WHERE url = ?`, [url]);
+  return row ? mapAddon(row) : null;
+}
+
+export async function addAddon(input: {
+  id: string;
+  url: string;
+  manifestJson: string;
+}): Promise<void> {
+  const db = await getDb();
+  await db.run(
+    `INSERT INTO addons (id, url, manifest_json, enabled, created_at)
+     VALUES (?, ?, ?, 1, ?)
+     ON CONFLICT (id) DO UPDATE SET url = excluded.url, manifest_json = excluded.manifest_json`,
+    [input.id, input.url, input.manifestJson, Date.now()],
+  );
+}
+
+export async function updateAddonManifest(id: string, manifestJson: string): Promise<void> {
+  const db = await getDb();
+  await db.run(`UPDATE addons SET manifest_json = ? WHERE id = ?`, [manifestJson, id]);
+}
+
+export async function setAddonEnabled(id: string, enabled: boolean): Promise<void> {
+  const db = await getDb();
+  await db.run(`UPDATE addons SET enabled = ? WHERE id = ?`, [enabled ? 1 : 0, id]);
+}
+
+export async function removeAddon(id: string): Promise<void> {
+  const db = await getDb();
+  await db.run(`DELETE FROM addons WHERE id = ?`, [id]);
+}
+
 export interface PluginRow {
   id: string;
   repository_url: string | null;

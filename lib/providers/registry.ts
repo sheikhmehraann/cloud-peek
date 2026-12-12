@@ -3,15 +3,20 @@ import { internetArchiveProvider } from "@/lib/providers/internet-archive";
 import { nasaProvider } from "@/lib/providers/nasa";
 import { tedProvider } from "@/lib/providers/ted";
 import { wikimediaProvider } from "@/lib/providers/wikimedia";
+import { appleTvProvider } from "@/lib/providers/apple-tv";
+import { stremioProvider } from "@/lib/providers/stremio";
 import { createPluginProvider } from "@/lib/plugins/provider";
 import { ensureOfficialPlugin } from "@/lib/plugins/seed";
 import { ensureCommunityRepositoriesOnce } from "@/lib/plugins/community";
+import { ensureDefaultAddons } from "@/lib/addons/registry";
 import { listInstalledPlugins, getDisabledProviderIds } from "@/lib/db/queries";
 import type { Provider } from "@/lib/providers/types";
 import { errorMessage } from "@/lib/errors";
 
 const BUILTIN_PROVIDERS: Provider[] = [
+  stremioProvider,
   internetArchiveProvider,
+  appleTvProvider,
   wikimediaProvider,
   nasaProvider,
   tedProvider,
@@ -36,6 +41,9 @@ async function buildSnapshot(): Promise<RegistrySnapshot> {
   // present by default even before the Providers page is opened.
   void ensureCommunityRepositoriesOnce().catch((error) => {
     console.warn(`[plugins] community import failed: ${errorMessage(error)}`);
+  });
+  void ensureDefaultAddons().catch((error) => {
+    console.warn(`[addons] default import failed: ${errorMessage(error)}`);
   });
   await ensureOfficialPlugin();
   const [installed, disabledIds] = await Promise.all([

@@ -14,6 +14,7 @@
 # local data
 /data/
 /.data/
+/.tools/
 /test-results/
 /playwright-report/
 /blob-report/

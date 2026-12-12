@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -8,7 +8,10 @@ import {
   Database,
   Code2,
   Globe2,
+  Layers,
   LoaderCircle,
+  PackageCheck,
+  Plus,
   RefreshCw,
   Server,
   ShieldCheck,
@@ -17,7 +20,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { api, ApiError } from "@/lib/client/api";
-import type { AppSettingsData, HealthData } from "@/lib/client/types";
+import type { AddonsData, AppSettingsData, HealthData } from "@/lib/client/types";
 import { useAdminToken } from "@/lib/client/useAdminToken";
 import { useToast } from "@/components/ui/ToastProvider";
 import { REPO_URL } from "@/lib/constants";
@@ -28,6 +31,9 @@ export function SettingsClient() {
   const { token } = useAdminToken();
   const [settings, setSettings] = useState<AppSettingsData | null>(null);
   const [health, setHealth] = useState<HealthData | null>(null);
+  const [addons, setAddons] = useState<AddonsData | null>(null);
+  const [addonUrl, setAddonUrl] = useState("");
+  const [addonBusy, setAddonBusy] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [resetting, setResetting] = useState(false);
@@ -37,12 +43,14 @@ export function SettingsClient() {
     setLoading(true);
     setError(null);
     try {
-      const [app, healthData] = await Promise.all([
+      const [app, healthData, addonData] = await Promise.all([
         api<AppSettingsData>("/api/settings"),
         api<HealthData>("/api/health").catch(() => null),
+        api<AddonsData>("/api/addons").catch(() => null),
       ]);
       setSettings(app);
       setHealth(healthData);
+      setAddons(addonData);
     } catch (loadError) {
       setError(
         loadError instanceof ApiError ? loadError.message : "Settings could not be loaded.",
@@ -75,8 +83,7 @@ export function SettingsClient() {
     }
   }
 
-  async function resetProfile() {
-    if (
+  async function resetProfile() {    if (
       !window.confirm(
         "Reset this local profile? This permanently deletes your watch history and favourites from this deployment.",
       )
@@ -97,8 +104,74 @@ export function SettingsClient() {
     }
   }
 
-  if (loading && !settings) {
-    return (
+  async function installAddon(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const url = addonUrl.trim();
+    if (!url) return;
+    setAddonBusy("install");
+    try {
+      await api("/api/addons", { method: "POST", body: JSON.stringify({ url }) });
+      setAddonUrl("");
+      await load();
+      toast("Addon installed. Its catalogue and sources are live.", "success");
+    } catch (installError) {
+      toast(
+        installError instanceof ApiError ? installError.message : "Could not install addon",
+        "error",
+      );
+    } finally {
+      setAddonBusy(null);
+    }
+  }
+
+  async function toggleAddon(id: string, enabled: boolean) {
+    setAddonBusy(id);
+    try {
+      await api("/api/addons", {
+        method: "PATCH",
+        body: JSON.stringify({ id, enabled }),
+      });
+      setAddons((current) =>
+        current
+          ? {
+              ...current,
+              addons: current.addons.map((addon) =>
+                addon.id === id ? { ...addon, enabled } : addon,
+              ),
+            }
+          : current,
+      );
+      toast(enabled ? "Addon enabled" : "Addon disabled", "success");
+    } catch (toggleError) {
+      toast(
+        toggleError instanceof ApiError ? toggleError.message : "Could not update addon",
+        "error",
+      );
+    } finally {
+      setAddonBusy(null);
+    }
+  }
+
+  async function removeAddon(id: string) {
+    if (!window.confirm("Remove this addon? Its catalogue and sources disappear immediately.")) {
+      return;
+    }
+    setAddonBusy(id);
+    try {
+      await api(`/api/addons?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      await load();
+      toast("Addon removed", "success");
+    } catch (removeError) {
+      toast(
+        removeError instanceof ApiError ? removeError.message : "Could not remove addon",
+        "error",
+      );
+    } finally {
+      setAddonBusy(null);
+    }
+  }
+
+  if (loading && !settings) {    return (
       <div className="mx-auto w-full max-w-[1100px] px-4 py-12 sm:px-6 lg:px-10">
         <div className="skeleton h-10 w-52 rounded-xl" />
         <div className="mt-8 grid gap-3 md:grid-cols-2">
@@ -276,6 +349,159 @@ export function SettingsClient() {
           </button>
         </section>
       </div>
+
+      <section className="mt-8 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Layers className="size-4 text-accent" />
+            <h2 className="font-display text-sm font-semibold text-white">
+              Catalogue &amp; stream addons
+            </h2>
+            <span className="rounded-full border border-white/10 px-2 py-0.5 text-[0.6rem] uppercase tracking-[0.12em] text-mist/55">
+              {addons?.addons.filter((addon) => addon.enabled).length ?? 0} active
+            </span>
+          </div>
+          <span className="text-[0.65rem] text-mist/40">
+            Torrent engine: {addons?.torrentEngine ?? "enabled"}
+          </span>
+        </div>
+        <p className="mt-2 max-w-3xl text-xs leading-6 text-mist/60">
+          Addons provide the worldwide catalogue, streams and subtitles through the open Stremio
+          addon protocol. The three defaults are all you need; paste any addon manifest URL to
+          add more.
+        </p>
+
+        <form onSubmit={installAddon} className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <input
+            value={addonUrl}
+            onChange={(event) => setAddonUrl(event.target.value)}
+            placeholder="https://example.com/addon/manifest.json"
+            className="h-10 flex-1 rounded-full border border-white/10 bg-ink/60 px-4 text-xs text-white outline-none transition placeholder:text-mist/35 focus:border-accent/35"
+            aria-label="Addon manifest URL"
+          />
+          <button
+            type="submit"
+            disabled={addonBusy === "install" || !addonUrl.trim()}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-ink transition hover:bg-accent disabled:opacity-50"
+          >
+            {addonBusy === "install" ? (
+              <LoaderCircle className="size-3.5 spinner" />
+            ) : (
+              <Plus className="size-3.5" />
+            )}
+            Install addon
+          </button>
+        </form>
+
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {(addons?.suggested ?? []).map((entry) => {
+            const installed = addons?.addons.some((addon) =>
+              addon.url.toLowerCase().includes(new URL(entry.url).hostname),
+            );
+            return (
+              <button
+                key={entry.url}
+                type="button"
+                disabled={installed || addonBusy === "install"}
+                onClick={() => setAddonUrl(entry.url)}
+                className={cn(
+                  "rounded-full border px-2.5 py-1 text-[0.62rem] transition",
+                  installed
+                    ? "border-accent/20 bg-accent/[0.06] text-accent/70"
+                    : "border-white/10 text-mist/60 hover:border-white/20 hover:text-white",
+                )}
+                title={entry.description}
+              >
+                {installed ? "✓ " : "+ "}
+                {entry.name}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-4 space-y-2">
+          {(addons?.addons ?? []).map((addon) => (
+            <div
+              key={addon.id}
+              className="flex flex-col gap-3 rounded-xl border border-white/[0.06] bg-ink/40 p-3.5 sm:flex-row sm:items-center"
+            >
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-white/[0.08] bg-white/[0.03]">
+                {addon.logo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={addon.logo} alt="" className="size-7 rounded" />
+                ) : (
+                  <Layers className="size-4 text-mist" />
+                )}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-medium text-white">{addon.name}</p>
+                  <span className="rounded-full border border-white/10 px-1.5 py-0.5 text-[0.55rem] text-mist/45">
+                    v{addon.version}
+                  </span>
+                  {addon.capabilities.catalog && (
+                    <span className="rounded-md border border-accent/20 bg-accent/[0.06] px-1.5 py-0.5 text-[0.55rem] text-accent/80">
+                      catalogue
+                    </span>
+                  )}
+                  {addon.capabilities.stream && (
+                    <span className="rounded-md border border-white/10 px-1.5 py-0.5 text-[0.55rem] text-mist/50">
+                      streams
+                    </span>
+                  )}
+                  {addon.capabilities.subtitles && (
+                    <span className="rounded-md border border-white/10 px-1.5 py-0.5 text-[0.55rem] text-mist/50">
+                      subtitles
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 truncate font-mono text-[0.6rem] text-mist/35">{addon.url}</p>
+                {addon.description && (
+                  <p className="mt-1 line-clamp-2 text-[0.68rem] leading-5 text-mist/55">
+                    {addon.description}
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void toggleAddon(addon.id, !addon.enabled)}
+                  disabled={addonBusy === addon.id}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[0.68rem] font-medium transition disabled:opacity-50",
+                    addon.enabled
+                      ? "border-accent/30 bg-accent/[0.08] text-accent"
+                      : "border-white/10 text-mist hover:text-white",
+                  )}
+                >
+                  {addonBusy === addon.id ? (
+                    <LoaderCircle className="size-3 spinner" />
+                  ) : addon.enabled ? (
+                    <PackageCheck className="size-3" />
+                  ) : (
+                    <Plus className="size-3" />
+                  )}
+                  {addon.enabled ? "Enabled" : "Disabled"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void removeAddon(addon.id)}
+                  disabled={addonBusy === addon.id}
+                  aria-label={`Remove ${addon.name}`}
+                  className="grid size-8 place-items-center rounded-full border border-white/10 text-mist transition hover:border-red-400/30 hover:text-red-300 disabled:opacity-50"
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              </div>
+            </div>
+          ))}
+          {addons && addons.addons.length === 0 && (
+            <p className="rounded-xl border border-white/[0.06] p-5 text-center text-xs text-mist/55">
+              No addons installed. Add Cinemeta to restore the worldwide catalogue.
+            </p>
+          )}
+        </div>
+      </section>
 
       <section className="mt-8 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">

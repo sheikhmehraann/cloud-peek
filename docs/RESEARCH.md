@@ -156,6 +156,35 @@ repositories appear without shipping an app update:
 Operators can opt out with `COMMUNITY_AUTO_IMPORT=false` or `COMMUNITY_AUTO_SYNC=false`. The
 administrator **Sync all** action forces a fresh pass at any time.
 
+## Stremio addon protocol and the torrent engine
+
+Cloud Peek implements the published Stremio addon HTTP protocol:
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /manifest.json` | Addon capabilities: `resources`, `types` and `catalogs`. |
+| `GET /catalog/{type}/{id}/{extra}.json` | Catalogue pages with `genre`, `skip` and `search` extras. |
+| `GET /meta/{type}/{id}.json` | Title metadata and episode lists. |
+| `GET /stream/{type}/{id}.json` | Playable sources (`url`, `infoHash`/`fileIdx` or external links). |
+| `GET /subtitles/{type}/{id}.json` | Subtitle tracks. |
+
+Manifests are validated with Zod and stored as data; an addon never executes code. The three
+defaults (`v3-cinemeta.strem.io`, `torrentio.strem.fun`, `opensubtitles-v3.strem.io`) are seeded on
+first run, and the Settings page installs, toggles and removes any other addon URL.
+
+Torrent results are resolved server-side:
+
+1. Torrentio entries are ranked so browser-native MP4/H.264 releases come first; HEVC/HDR releases
+   are labelled and demoted.
+2. The winner's `infoHash`, `fileIdx` and trackers are packed into a signed token and exposed as
+   `/api/torrent?token=…`; raw magnets never reach the client.
+3. `torrent-stream` joins the swarm and caches pieces under `.data/torrents`. MP4/M4V/WebM files
+   are served with HTTP Range support.
+4. MKV/AVI files are piped through ffmpeg (`-c:v copy`, audio to AAC, fragmented MP4), which
+   preserves quality and keeps CPU cost low while making the stream playable in every browser.
+5. Opening a watch page pre-warms the highest-ranked torrent so the first play is faster, and the
+   engine releases idle swarms after fifteen minutes.
+
 ## Known limits
 
 - No DRM playback.
