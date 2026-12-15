@@ -5,6 +5,7 @@ import { tedProvider } from "@/lib/providers/ted";
 import { wikimediaProvider } from "@/lib/providers/wikimedia";
 import { appleTvProvider } from "@/lib/providers/apple-tv";
 import { stremioProvider } from "@/lib/providers/stremio";
+import { localFilesProvider } from "@/lib/providers/local";
 import { createPluginProvider } from "@/lib/plugins/provider";
 import { ensureOfficialPlugin } from "@/lib/plugins/seed";
 import { ensureCommunityRepositoriesOnce } from "@/lib/plugins/community";
@@ -14,6 +15,7 @@ import type { Provider } from "@/lib/providers/types";
 import { errorMessage } from "@/lib/errors";
 
 const BUILTIN_PROVIDERS: Provider[] = [
+  localFilesProvider,
   stremioProvider,
   internetArchiveProvider,
   appleTvProvider,
@@ -50,9 +52,10 @@ async function buildSnapshot(): Promise<RegistrySnapshot> {
     listInstalledPlugins(true),
     getDisabledProviderIds(),
   ]);
-  const signature = installed
-    .map((plugin) => `${plugin.id}:${plugin.updatedAt}:${plugin.enabled ? 1 : 0}`)
-    .join("|");
+  const signature = [
+    ...BUILTIN_PROVIDERS.map((provider) => provider.manifest.id),
+    ...installed.map((plugin) => `${plugin.id}:${plugin.updatedAt}:${plugin.enabled ? 1 : 0}`),
+  ].join("|");
 
   if (registryGlobal.snapshot?.signature === signature) {
     const snapshot = registryGlobal.snapshot;

@@ -482,10 +482,13 @@ export async function getPlayback(
             : {}),
         } satisfies SignedStream;
       }
-      // Vidlink hands back an already-signed same-origin DASH proxy URL; running
-      // it through /api/stream again would wrap a relative path in a token the
-      // proxy cannot fetch.
-      if (source.url.startsWith("/api/vidlink?token=")) {
+      // Vidlink and local files hand back already-signed same-origin URLs;
+      // running them through /api/stream again would wrap a relative path in a
+      // token the proxy cannot fetch.
+      if (
+        source.url.startsWith("/api/vidlink?token=") ||
+        source.url.startsWith("/api/local-media?token=")
+      ) {
         return {
           id: source.id,
           url: source.url,

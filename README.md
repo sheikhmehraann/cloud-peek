@@ -31,6 +31,10 @@ live GCP project — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the guarde
   manifest (480p to 1080p, Hindi and English audio tracks where the CDN publishes them); its
   manifest and segments are proxied with the CDN cookie the browser cannot send, held in an
   in-memory segment cache and prefetched six segments ahead of the playhead.
+- **Local files** — videos in `%USERPROFILE%\Videos\Movies` (or the semicolon-separated folders in
+  `LOCAL_MEDIA_DIRS`) appear through the built-in Local Files provider: one card per movie, each
+  cut listed as a quality option, streamed through a signed same-origin endpoint with Range
+  seeking. Files still being written stay hidden until they have been quiet for 30 seconds.
 - **Playback defaults** — Hindi audio, the highest available resolution and subtitles off, stored
   per browser under `cloud-peek.playback.v1`. The Settings page edits the same values; the player
   writes back whenever a language, resolution or subtitle is picked, so the next title opens the
@@ -163,6 +167,7 @@ npm run smoke -- --base http://localhost:3000
 | `FFMPEG_PATH` | No | Path to an ffmpeg binary for MKV remuxing. Defaults to `ffmpeg-static`, then `.tools/ffmpeg`, then `ffmpeg` on `PATH`. |
 | `TORRENT_PATH` | No | Where the torrent engine caches pieces. Defaults to the OS cache directory (`%LOCALAPPDATA%\CloudPeek\torrents`, `~/Library/Caches/CloudPeek/torrents` or `~/.cache/cloudpeek/torrents`). Keep it outside the repository. |
 | `TORRENT_DISABLE` | No | Set `true` to disable the torrent engine and expose only direct/HLS addon streams. |
+| `LOCAL_MEDIA_DIRS` | No | Semicolon-separated folders the Local Files provider indexes. Defaults to `%USERPROFILE%\Videos\Movies` (`~/Videos/Movies` on macOS/Linux). |
 | `COMMUNITY_AUTO_IMPORT` | No | Set `false` to stop importing the official CloudStream repository index on first visit. Default `true`. |
 | `COMMUNITY_AUTO_SYNC` | No | Set `false` to stop the background catalogue sync. Default `true`. |
 | `NEXT_PUBLIC_SITE_URL` | Production | Public origin, e.g. `https://cloudpeek.example.com`. |
