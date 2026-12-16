@@ -342,7 +342,7 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
         </span>
         <span aria-hidden="true" className="hidden h-3 w-px bg-white/15 sm:block" />
         <span className="text-accent-soft/85">
-          {audioLanguage} audio · {qualityLabel} · Subtitles{" "}
+          {audioLanguage} preferred · {qualityLabel} · Subtitles{" "}
           {preferences.subtitles === "off" ? "off" : "auto"}
         </span>
         <span aria-hidden="true" className="hidden h-3 w-px bg-white/15 md:block" />
