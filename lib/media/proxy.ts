@@ -1,5 +1,5 @@
 import "server-only";
-import { verifyMediaToken, proxiedUrl } from "@/lib/media/tokens";
+import { signMediaToken, verifyMediaToken, proxiedUrl } from "@/lib/media/tokens";
 import { safeFetch, UnsafeUrlError } from "@/lib/net/ssrf";
 import { readBytesLimited, readTextLimited } from "@/lib/net/read";
 import { isHlsPlaylist, rewriteHlsPlaylist } from "@/lib/media/hls";
@@ -92,9 +92,12 @@ export async function handleStreamProxy(request: Request, token: string): Promis
     return new Response("Method not allowed", { status: 405 });
   }
 
+  // Signed upstream headers (Referer/Cookie) replay what a browser player
+  // would send; CDNs such as MovieBox reject requests without them.
   const upstreamHeaders: Record<string, string> = {
     "user-agent": "CloudPeek/0.1 media proxy",
     accept: "*/*",
+    ...(tokenPayload.x ?? {}),
   };
   const range = request.headers.get("range");
   if (isAllowedRange(range)) upstreamHeaders.range = range;
@@ -129,7 +132,20 @@ export async function handleStreamProxy(request: Request, token: string): Promis
     try {
       const playlist = await readTextLimited(upstream, PLAYLIST_MAX_BYTES);
       const rewritten = rewriteHlsPlaylist(playlist, finalUrl, {
-        proxyUrl: (url) => proxiedUrl(url, tokenPayload.p, "stream", allowedHosts),
+        proxyUrl: (url) => {
+          if (tokenPayload.x) {
+            const token = signMediaToken(
+              url,
+              tokenPayload.p,
+              "stream",
+              4 * 60 * 60,
+              allowedHosts,
+              tokenPayload.x,
+            );
+            return `/api/stream?token=${encodeURIComponent(token)}`;
+          }
+          return proxiedUrl(url, tokenPayload.p, "stream", allowedHosts);
+        },
       });
       return new Response(rewritten, {
         status: 200,
@@ -167,7 +183,11 @@ export async function handleSubtitleProxy(request: Request, token: string): Prom
       tokenPayload.u,
       {
         method: "GET",
-        headers: { "user-agent": "CloudPeek/0.1 subtitle proxy", accept: "*/*" },
+        headers: {
+          "user-agent": "CloudPeek/0.1 subtitle proxy",
+          accept: "*/*",
+          ...(tokenPayload.x ?? {}),
+        },
         signal: request.signal,
       },
       allowedHosts,

@@ -84,6 +84,8 @@ export interface SubtitleSource {
   language: string;
   format: "srt" | "vtt";
   default?: boolean;
+  /** Upstream request headers (Referer/User-Agent) the proxy must replay. */
+  headers?: Record<string, string>;
 }
 
 export interface ResolvedStreams {

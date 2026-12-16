@@ -240,6 +240,38 @@ Vidlink for a direct HTTP stream whenever Cinemeta supplies a TMDB id:
 7. Captions (`.srt`) go through `/api/subtitle`, which proxies them and converts to WebVTT, so the
    CDN's CORS policy never matters.
 
+## MovieBox and Punkflix HTTP resolvers
+
+The worldwide provider also resolves two TMDB/title-keyed catalogues for every detail request,
+alongside Vidlink and the addons:
+
+1. **MovieBox** (`lib/providers/moviebox.ts`). The MovieBox 4.x APK talks to
+   `api*.aoneroom.com/wefeed-mobile-bff/*` with signed app headers, but its public web BFF
+   `https://h5-api.aoneroom.com/wefeed-h5api-bff` answers guests: bootstrapping `/home?host=moviebox.ph`
+   sets an `x-user` guest JWT (kept in memory until its `exp`), `POST /subject/search` finds
+   titles, `GET /detail?detailPath=` lists seasons/episodes, and
+   `GET {player-domain}/wefeed-h5api-bff/subject/play` returns direct MP4 ladders (360p–2160p,
+   often Hindi, H.264/AAC). The CDN (`*.hakunaymatata.com`) returns 429 without a Referer, so the
+   proxy replays signed upstream headers from the media token's `x` field. `.SRT` captions come
+   from `/subject/caption` on a signed CloudFront host and convert to WebVTT through `/api/subtitle`.
+   Title matching strips `[Hindi]`, `S1-S5` and `Dual Audio` tags and boosts Hindi releases and
+   exact years (`lib/providers/moviebox-match.ts`).
+2. **Punkflix** (`lib/providers/punkflix.ts`). The Cinezo player's backend answers
+   `https://punkflix.net/movie/{tmdbId}.json` and `/tv/{tmdbId}/{season}/{episode}.json` with a
+   4K/1080p HLS master playlist that carries separate audio renditions (frequently Hindi
+   DDP/EAC3 5.1) and VTT subtitle tracks. JSON, playlist, segments and subtitles all require the
+   `Referer: https://player.cinezo.live/` header; it travels in the signed token `x` field and the
+   HLS rewriter carries it onto every child playlist/segment token. The host sits behind
+   Cloudflare and intermittently rate-limits; failures are cached briefly and never block other
+   sources.
+
+The Blogger-based sites `dekho.fun`, `mwsguy.com`, `movienora.com` and `4kcinema.sbs` are frontends
+on one network: their home/search pages render TMDB metadata and their players embed the same
+third-party hosts (`nxsha`, `flixer`, `videasy`-style, `hdplay4u`). The embed pages either hide
+streams behind a sealed/empty payload (`hdplay4u`) or fetch them through WASM/poster-server
+protocols (`flixer`); `downloads2.wing.st` does return direct links but they are almost all large
+Matroska files browsers cannot play, so those sites are not wired in.
+
 Sources are ranked by measured health, not by reputation. `lib/providers/stream-rank.ts` assigns a
 tier — `ready` (proven to deliver bytes), `slow`, `unproven`, `dead` — and sorts within a tier. An
 HTTP source starts at `slow`; a torrent only outranks it after the engine measures ≥ 1.5 MB/s. A

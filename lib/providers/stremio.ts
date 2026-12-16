@@ -14,6 +14,8 @@ import {
 import { getEnabledAddons, ensureDefaultAddons, type InstalledAddon } from "@/lib/addons/registry";
 import { addonHasResource, type AddonCatalog } from "@/lib/addons/schema";
 import { resolveVidlinkPlayback } from "@/lib/providers/vidlink";
+import { resolveMovieBoxPlayback } from "@/lib/providers/moviebox";
+import { resolvePunkflixPlayback } from "@/lib/providers/punkflix";
 import {
   decodeStremioItem,
   directSources,
@@ -417,7 +419,7 @@ async function getStreams(details: MediaDetails, episode?: Episode): Promise<Res
   // short-lived playlist, and a transient `null` used to be cached with it.
   // Both run together so the watch page waits for the slower of the two, not
   // for their sum.
-  const [base, vidlink] = await Promise.all([
+  const [base, vidlink, moviebox, punkflix] = await Promise.all([
     loadAddonStreams(key, details, episode),
     resolveVidlinkPlayback({
       tmdbId: details.tmdbId,
@@ -425,8 +427,25 @@ async function getStreams(details: MediaDetails, episode?: Episode): Promise<Res
       season: episode?.season,
       episode: episode?.number,
     }),
+    resolveMovieBoxPlayback({
+      title: details.title,
+      year: details.year,
+      type: details.type,
+      season: episode?.season,
+      episode: episode?.number,
+    }),
+    resolvePunkflixPlayback({
+      tmdbId: details.tmdbId,
+      type: details.type,
+      season: episode?.season,
+      episode: episode?.number,
+    }),
   ]);
-  const combined = vidlink ? attachVidlink(base, details, episode, vidlink) : base;
+  let combined = base;
+  for (const playback of [punkflix, moviebox]) {
+    if (playback) combined = attachResolver(combined, playback);
+  }
+  if (vidlink) combined = attachVidlink(combined, details, episode, vidlink);
   if (combined.sources.length === 0) {
     throw new ProviderError(
       "No source addon returned a stream for this title. Install or enable a stream addon in Settings.",
@@ -450,6 +469,24 @@ async function loadAddonStreams(
   const fresh = await loadStreams(details, episode);
   if (fresh.sources.length > 0) streamCache.set(key, fresh);
   return fresh;
+}
+
+function attachResolver(
+  base: ResolvedStreams,
+  playback: { sources: StreamSource[]; subtitles: SubtitleSource[] },
+): ResolvedStreams {
+  const seen = new Set(base.subtitles.map((subtitle) => subtitle.url));
+  const subtitles = [
+    ...base.subtitles,
+    ...playback.subtitles.filter((subtitle) => subtitle.url && !seen.has(subtitle.url)),
+  ]
+    .sort(
+      (a, b) =>
+        languageRank(a.language) - languageRank(b.language) ||
+        a.label.localeCompare(b.label),
+    )
+    .slice(0, 24);
+  return { sources: [...playback.sources, ...base.sources], subtitles };
 }
 
 function attachVidlink(

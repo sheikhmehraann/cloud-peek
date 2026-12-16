@@ -170,8 +170,9 @@ export function proxiedUrl(
   providerId: string,
   kind: ProxyKind,
   allowedHosts: string[] = [],
+  upstreamHeaders: Record<string, string> = {},
 ): string {
-  const token = signMediaToken(url, providerId, kind, 4 * 60 * 60, allowedHosts);
+  const token = signMediaToken(url, providerId, kind, 4 * 60 * 60, allowedHosts, upstreamHeaders);
   const base = kind === "subtitle" ? "/api/subtitle" : "/api/stream";
   return `${base}?token=${encodeURIComponent(token)}`;
 }

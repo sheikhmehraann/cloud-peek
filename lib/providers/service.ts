@@ -482,12 +482,13 @@ export async function getPlayback(
             : {}),
         } satisfies SignedStream;
       }
-      // Vidlink and local files hand back already-signed same-origin URLs;
-      // running them through /api/stream again would wrap a relative path in a
-      // token the proxy cannot fetch.
+      // Vidlink, MovieBox and local files hand back already-signed same-origin
+      // URLs; running them through /api/stream again would wrap a relative path
+      // in a token the proxy cannot fetch.
       if (
         source.url.startsWith("/api/vidlink?token=") ||
-        source.url.startsWith("/api/local-media?token=")
+        source.url.startsWith("/api/local-media?token=") ||
+        source.url.startsWith("/api/stream?token=")
       ) {
         return {
           id: source.id,
@@ -537,7 +538,13 @@ export async function getPlayback(
     .filter((subtitle) => assertAllowedUrl(subtitle.url, provider, "subtitle"))
     .map((subtitle) => ({
       id: subtitle.id,
-      url: proxiedUrl(subtitle.url, provider.manifest.id, "subtitle", provider.allowedMediaHosts),
+      url: proxiedUrl(
+        subtitle.url,
+        provider.manifest.id,
+        "subtitle",
+        provider.allowedMediaHosts,
+        subtitle.headers,
+      ),
       label: subtitle.label,
       language: subtitle.language,
       format: subtitle.format,
