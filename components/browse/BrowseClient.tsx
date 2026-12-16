@@ -123,7 +123,7 @@ export function BrowseClient() {
       </div>
 
       <div className="mt-8 flex flex-wrap items-center gap-2.5">
-        <div className="flex w-full items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.02] p-1 sm:w-auto">
+        <div className="flex w-full items-center gap-1 rounded-full border border-white/[0.09] bg-black/25 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-xl sm:w-auto">
           {TYPES.map((entry) => {
             const Icon = entry.icon;
             return (
@@ -131,11 +131,12 @@ export function BrowseClient() {
                 key={entry.value}
                 type="button"
                 onClick={() => setParams({ type: entry.value })}
+                aria-pressed={type === entry.value}
                 className={cn(
-                  "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition sm:flex-none",
+                  "flex min-h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-[0.8rem] font-medium transition sm:flex-none",
                   type === entry.value
-                    ? "bg-[#f6f0e3] text-[#14110c]"
-                    : "text-mist/75 hover:text-white",
+                    ? "bg-[#f6f0e3] text-[#14110c] shadow-[0_8px_20px_-10px_rgba(246,240,227,0.5)]"
+                    : "text-mist/80 hover:text-white",
                 )}
               >
                 <Icon className="size-3.5" />
@@ -145,7 +146,7 @@ export function BrowseClient() {
           })}
         </div>
 
-        <div className="flex w-full items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.02] p-1 sm:w-auto">
+        <div className="flex w-full items-center gap-1 rounded-full border border-white/[0.09] bg-black/25 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-xl sm:w-auto">
           {SORTS.map((entry) => {
             const Icon = entry.icon;
             return (
@@ -153,11 +154,12 @@ export function BrowseClient() {
                 key={entry.value}
                 type="button"
                 onClick={() => setParams({ sort: entry.value })}
+                aria-pressed={sort === entry.value}
                 className={cn(
-                  "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition sm:flex-none sm:px-3.5",
+                  "flex min-h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-[0.8rem] font-medium transition sm:flex-none sm:px-3.5",
                   sort === entry.value
-                    ? "bg-[#f6f0e3] text-[#14110c]"
-                    : "text-mist/75 hover:text-white",
+                    ? "bg-[#f6f0e3] text-[#14110c] shadow-[0_8px_20px_-10px_rgba(246,240,227,0.5)]"
+                    : "text-mist/80 hover:text-white",
                 )}
               >
                 <Icon className="size-3.5" />
@@ -169,11 +171,15 @@ export function BrowseClient() {
       </div>
 
       {genres.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
+        <div className="no-scrollbar -mx-[var(--page-gutter)] mt-4 flex gap-2 overflow-x-auto px-[var(--page-gutter)] pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" style={{ scrollPaddingLeft: "var(--page-gutter)" }}>
           <button
             type="button"
             onClick={() => setParams({ genre: "" })}
-            className={cn("chip px-3 py-1 text-[0.58rem] transition", !genre && "chip-active")}
+            aria-pressed={!genre}
+            className={cn(
+              "chip min-h-8 shrink-0 px-3.5 py-1.5 text-[0.68rem] transition hover:text-white",
+              !genre && "chip-active",
+            )}
           >
             All genres
           </button>
@@ -182,8 +188,9 @@ export function BrowseClient() {
               key={entry}
               type="button"
               onClick={() => setParams({ genre: entry })}
+              aria-pressed={genre === entry}
               className={cn(
-                "chip px-3 py-1 text-[0.58rem] transition hover:text-white",
+                "chip min-h-8 shrink-0 px-3.5 py-1.5 text-[0.68rem] transition hover:text-white",
                 genre === entry && "chip-active",
               )}
             >
@@ -193,18 +200,21 @@ export function BrowseClient() {
         </div>
       )}
 
-      <div className="mt-8 flex items-center justify-between border-b border-white/[0.07] pb-3">
-        <p className="mono text-[0.58rem] uppercase tracking-[0.16em] text-mist/55">
-          {type === "movie" ? "Films" : "Series"}
-          {genre ? ` · ${genre}` : ""} · page {page}
+      <div className="mt-7 flex items-center justify-between gap-4 border-b border-white/[0.08] pb-3.5">
+        <p className="mono flex min-w-0 items-center gap-2 text-[0.68rem] uppercase tracking-[0.14em] text-mist/70">
+          <span className="size-1.5 shrink-0 rounded-full bg-accent" />
+          <span className="truncate">
+            {type === "movie" ? "Films" : "Series"}
+            {genre ? ` · ${genre}` : ""} · page {page}
+          </span>
         </p>
-        <p className="mono text-[0.58rem] uppercase tracking-[0.16em] text-mist/40">
+        <p className="mono shrink-0 text-[0.68rem] uppercase tracking-[0.14em] text-mist/55">
           {items.length} loaded
         </p>
       </div>
 
       {error && (
-        <div className="mt-8 flex items-start gap-2.5 rounded-xl border border-red-400/20 bg-red-500/[0.06] px-5 py-4 text-sm text-red-200">
+        <div className="glass-soft mt-8 flex items-start gap-2.5 rounded-2xl border-red-400/25 px-5 py-4 text-sm text-red-200">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
           <p>{error}</p>
         </div>
@@ -216,7 +226,7 @@ export function BrowseClient() {
         </div>
       ) : items.length > 0 ? (
         <>
-          <div className="mt-8 grid grid-cols-2 gap-x-3.5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
+          <div className="mt-7 grid grid-cols-2 gap-x-3.5 gap-y-7 sm:grid-cols-3 sm:gap-y-8 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
             {items.map((item, index) => (
               <MediaCard key={`${item.key}-${index}`} item={item} eager={index < 8} />
             ))}
@@ -227,7 +237,7 @@ export function BrowseClient() {
                 type="button"
                 disabled={loading}
                 onClick={() => void load(page + 1, false)}
-                className="btn-glass h-12 px-7"
+                className="btn-glass h-12 w-full px-7 sm:w-auto"
               >
                 {loading ? (
                   <LoaderCircle className="size-4 spinner" />

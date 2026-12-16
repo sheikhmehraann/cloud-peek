@@ -62,21 +62,28 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           return (
             <div
               key={item.id}
+              role={item.kind === "error" ? "alert" : undefined}
               className={cn(
-                "pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-2xl border px-4 py-3 text-sm shadow-2xl backdrop-blur-2xl",
+                "pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-2xl border px-4 py-3 text-[0.84rem] shadow-[0_24px_60px_-20px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,244,225,0.12)] backdrop-blur-2xl",
                 item.kind === "error"
-                  ? "border-red-400/30 bg-red-950/70 text-red-50"
+                  ? "border-red-400/35 bg-[#1b0e0b]/90 text-red-50"
                   : item.kind === "success"
-                    ? "border-accent/25 bg-[#08130f]/75 text-accent-soft"
-                    : "border-white/15 bg-[#0b0d13]/75 text-slate-100",
+                    ? "border-accent/35 bg-[#17130c]/90 text-accent-soft"
+                    : "border-white/15 bg-[#14110d]/90 text-[#f4efe5]",
               )}
             >
-              <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <Icon
+                className={cn(
+                  "mt-0.5 size-4 shrink-0",
+                  item.kind === "success" ? "text-accent" : item.kind === "error" ? "text-red-300" : "text-mist",
+                )}
+                aria-hidden="true"
+              />
               <p className="flex-1 leading-6">{item.message}</p>
               <button
                 type="button"
                 onClick={() => dismiss(item.id)}
-                className="rounded p-0.5 text-current opacity-60 transition hover:opacity-100"
+                className="-mr-1 grid size-7 shrink-0 place-items-center rounded-full text-current opacity-70 transition hover:bg-white/10 hover:opacity-100"
                 aria-label="Dismiss notification"
               >
                 <X className="size-4" />

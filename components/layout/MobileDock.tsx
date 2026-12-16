@@ -25,8 +25,16 @@ export function MobileDock() {
   if (pathname.startsWith("/watch/")) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-4 pb-[calc(0.8rem+env(safe-area-inset-bottom))] lg:hidden">
-      <nav className="dock pointer-events-auto grid w-full max-w-[24rem] grid-cols-6 items-center px-1.5 py-1.5">
+    <>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 h-32 bg-[linear-gradient(180deg,transparent_0%,rgba(7,6,5,0.5)_42%,rgba(7,6,5,0.9)_100%)] lg:hidden"
+      />
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-4 lg:hidden">
+        <nav
+          aria-label="Primary mobile"
+          className="dock pointer-events-auto grid w-full max-w-[25rem] grid-cols-6 items-center px-1.5 py-1.5"
+        >
         {ITEMS.map((item) => {
           const active = isActive(pathname, item.href);
           const Icon = item.icon;
@@ -38,12 +46,12 @@ export function MobileDock() {
               aria-current={active ? "page" : undefined}
               data-active={active}
               className={cn(
-                "dock-item relative flex flex-col items-center gap-1 rounded-xl py-1.5 text-mist/70 transition hover:text-white",
+                "dock-item relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-mist/75 hover:text-white",
                 active && "text-white",
               )}
             >
               <Icon className="size-[18px]" strokeWidth={active ? 2.1 : 1.7} />
-              <span className="mono text-[0.5rem] uppercase tracking-[0.08em]">{item.label}</span>
+              <span className="mono text-[0.68rem] uppercase tracking-[0.08em]">{item.label}</span>
               <span
                 className={cn(
                   "absolute -bottom-0.5 size-1 rounded-full bg-accent transition-opacity",
@@ -53,7 +61,8 @@ export function MobileDock() {
             </Link>
           );
         })}
-      </nav>
-    </div>
+        </nav>
+      </div>
+    </>
   );
 }

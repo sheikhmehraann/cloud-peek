@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -213,44 +213,44 @@ export function SettingsClient() {
       )}
 
       <div className="mt-2 grid gap-3 md:grid-cols-2">
-        <section className="rounded-xl border border-white/[0.08] bg-[#0e0c09] p-5">
+        <section className="glass-card glass-sheen p-5">
           <div className="flex items-center gap-2">
             <Server className="size-4 text-accent" />
-            <h2 className="font-display text-sm font-semibold text-white">Deployment</h2>
+            <h2 className="font-display text-[1.08rem] leading-none text-[#f6f0e3]">Deployment</h2>
           </div>
-          <dl className="mt-4 space-y-3 text-xs">
+          <dl className="mt-4 space-y-3.5 text-[0.84rem]">
             <div className="flex items-center justify-between gap-4">
-              <dt className="text-mist/55">Version</dt>
-              <dd className="font-mono text-white/80">{settings?.version ?? "—"}</dd>
+              <dt className="text-mist/75">Version</dt>
+              <dd className="font-mono text-white/90">{settings?.version ?? "—"}</dd>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <dt className="text-mist/55">Database</dt>
-              <dd className="font-mono text-white/80">{settings?.database ?? "—"}</dd>
+              <dt className="text-mist/75">Database</dt>
+              <dd className="font-mono text-white/90">{settings?.database ?? "—"}</dd>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <dt className="text-mist/55">Cloud Run service</dt>
-              <dd className="font-mono text-white/80">{settings?.cloudRun ?? "local"}</dd>
+              <dt className="text-mist/75">Cloud Run service</dt>
+              <dd className="font-mono text-white/90">{settings?.cloudRun ?? "local"}</dd>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <dt className="text-mist/55">Region</dt>
-              <dd className="font-mono text-white/80">{settings?.region ?? "—"}</dd>
+              <dt className="text-mist/75">Region</dt>
+              <dd className="font-mono text-white/90">{settings?.region ?? "—"}</dd>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <dt className="text-mist/55">Site URL</dt>
-              <dd className="max-w-[60%] truncate font-mono text-white/80">
+              <dt className="text-mist/75">Site URL</dt>
+              <dd className="max-w-[60%] truncate font-mono text-white/90">
                 {settings?.siteUrl ?? "—"}
               </dd>
             </div>
           </dl>
         </section>
 
-        <section className="rounded-xl border border-white/[0.08] bg-[#0e0c09] p-5">
+        <section className="glass-card glass-sheen p-5">
           <div className="flex items-center gap-2">
             <Activity className="size-4 text-accent" />
-            <h2 className="font-display text-sm font-semibold text-white">Health</h2>
+            <h2 className="font-display text-[1.08rem] leading-none text-[#f6f0e3]">Health</h2>
             <span
               className={cn(
-                "ml-auto rounded-full border px-2 py-0.5 text-[0.6rem] uppercase tracking-[0.12em]",
+                "ml-auto rounded-full border px-2 py-0.5 text-[0.68rem] uppercase tracking-[0.12em]",
                 health?.status === "ok"
                   ? "border-accent/20 bg-accent/[0.07] text-accent"
                   : "border-red-400/20 bg-red-400/[0.07] text-red-300",
@@ -259,10 +259,10 @@ export function SettingsClient() {
               {health?.status ?? "unknown"}
             </span>
           </div>
-          <dl className="mt-4 space-y-3 text-xs">
+          <dl className="mt-4 space-y-3.5 text-[0.84rem]">
             <div className="flex items-center justify-between gap-4">
-              <dt className="text-mist/55">Database check</dt>
-              <dd className="flex items-center gap-1.5 text-white/80">
+              <dt className="text-mist/75">Database check</dt>
+              <dd className="flex items-center gap-1.5 text-white/90">
                 {health?.status === "ok" ? (
                   <CheckCircle2 className="size-3.5 text-accent" />
                 ) : (
@@ -272,19 +272,19 @@ export function SettingsClient() {
               </dd>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <dt className="text-mist/55">Storage config</dt>
-              <dd className="font-mono text-white/80">{health?.configuredDatabase ?? "—"}</dd>
+              <dt className="text-mist/75">Storage config</dt>
+              <dd className="font-mono text-white/90">{health?.configuredDatabase ?? "—"}</dd>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <dt className="text-mist/55">Admin protection</dt>
-              <dd className="flex items-center gap-1.5 text-white/80">
+              <dt className="text-mist/75">Admin protection</dt>
+              <dd className="flex items-center gap-1.5 text-white/90">
                 <ShieldCheck className="size-3.5 text-accent" />
                 {health?.adminProtected ? "ADMIN_TOKEN set" : "open management"}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <dt className="text-mist/55">Uptime</dt>
-              <dd className="text-white/80">
+              <dt className="text-mist/75">Uptime</dt>
+              <dd className="text-white/90">
                 {health?.uptimeSeconds !== undefined ? `${health.uptimeSeconds}s` : "—"}
               </dd>
             </div>
@@ -293,66 +293,66 @@ export function SettingsClient() {
             type="button"
             onClick={() => void recheckHealth()}
             disabled={checking}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[0.68rem] text-mist transition hover:text-white disabled:opacity-50"
+            className="glass-soft mt-4 inline-flex min-h-9 items-center gap-1.5 rounded-full px-4 text-[0.74rem] text-mist transition hover:border-white/25 hover:text-white disabled:opacity-50"
           >
             {checking ? <LoaderCircle className="size-3 spinner" /> : <RefreshCw className="size-3" />}
             Run health check
           </button>
         </section>
 
-        <section className="rounded-xl border border-white/[0.08] bg-[#0e0c09] p-5">
+        <section className="glass-card glass-sheen p-5">
           <div className="flex items-center gap-2">
             <Database className="size-4 text-accent" />
-            <h2 className="font-display text-sm font-semibold text-white">Content &amp; plugins</h2>
+            <h2 className="font-display text-[1.08rem] leading-none text-[#f6f0e3]">Content &amp; plugins</h2>
           </div>
-          <dl className="mt-4 space-y-3 text-xs">
+          <dl className="mt-4 space-y-3.5 text-[0.84rem]">
             <div className="flex items-center justify-between gap-4">
-              <dt className="text-mist/55">Repositories</dt>
-              <dd className="text-white/80">{settings?.repositories ?? 0}</dd>
+              <dt className="text-mist/75">Repositories</dt>
+              <dd className="text-white/90">{settings?.repositories ?? 0}</dd>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <dt className="text-mist/55">Installed plugins</dt>
-              <dd className="text-white/80">{settings?.plugins ?? 0}</dd>
+              <dt className="text-mist/75">Installed plugins</dt>
+              <dd className="text-white/90">{settings?.plugins ?? 0}</dd>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <dt className="text-mist/55">Admin token in browser</dt>
-              <dd className="text-white/80">{token ? "saved" : "none"}</dd>
+              <dt className="text-mist/75">Admin token in browser</dt>
+              <dd className="text-white/90">{token ? "saved" : "none"}</dd>
             </div>
           </dl>
           <div className="mt-4 flex flex-wrap gap-2">
             <Link
               href="/providers"
-              className="rounded-full border border-white/10 px-3 py-1.5 text-[0.68rem] text-mist transition hover:text-white"
+              className="glass-soft inline-flex min-h-9 items-center rounded-full px-4 text-[0.74rem] text-mist transition hover:border-white/25 hover:text-white"
             >
               Manage providers
             </Link>
             <Link
               href="/search"
-              className="rounded-full border border-white/10 px-3 py-1.5 text-[0.68rem] text-mist transition hover:text-white"
+              className="glass-soft inline-flex min-h-9 items-center rounded-full px-4 text-[0.74rem] text-mist transition hover:border-white/25 hover:text-white"
             >
               Search catalogue
             </Link>
           </div>
         </section>
 
-        <section className="rounded-xl border border-white/[0.08] bg-[#0e0c09] p-5">
+        <section className="glass-card glass-sheen p-5">
           <div className="flex items-center gap-2">
             <Languages className="size-4 text-accent" />
-            <h2 className="font-display text-sm font-semibold text-white">Playback defaults</h2>
+            <h2 className="font-display text-[1.08rem] leading-none text-[#f6f0e3]">Playback defaults</h2>
           </div>
-          <p className="mt-3 text-xs leading-6 text-mist/65">
+          <p className="mt-3 text-[0.84rem] leading-6 text-mist/85">
             Hindi audio, the highest available quality and subtitles off are the defaults. These
             choices are stored in this browser and apply the next time a title opens.
           </p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <label className="block">
-              <span className="mono text-[0.55rem] uppercase tracking-[0.14em] text-mist/55">
+              <span className="mono text-[0.66rem] uppercase tracking-[0.14em] text-mist/75">
                 Audio language
               </span>
               <select
                 value={playback.audioLanguage}
                 onChange={(event) => updatePlayback({ audioLanguage: event.target.value })}
-                className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-ink/60 px-3 text-xs text-white outline-none transition focus:border-accent/35"
+                className="mt-2 h-11 w-full rounded-xl border border-white/12 bg-black/35 px-3.5 text-[0.82rem] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] outline-none transition hover:border-white/20 focus:border-accent/50 focus:shadow-[0_0_0_3px_rgba(233,180,76,0.12)]"
                 aria-label="Default audio language"
               >
                 {PLAYBACK_LANGUAGE_OPTIONS.map((option) => (
@@ -363,13 +363,13 @@ export function SettingsClient() {
               </select>
             </label>
             <label className="block">
-              <span className="mono text-[0.55rem] uppercase tracking-[0.14em] text-mist/55">
+              <span className="mono text-[0.66rem] uppercase tracking-[0.14em] text-mist/75">
                 Subtitle language
               </span>
               <select
                 value={playback.subtitleLanguage}
                 onChange={(event) => updatePlayback({ subtitleLanguage: event.target.value })}
-                className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-ink/60 px-3 text-xs text-white outline-none transition focus:border-accent/35"
+                className="mt-2 h-11 w-full rounded-xl border border-white/12 bg-black/35 px-3.5 text-[0.82rem] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] outline-none transition hover:border-white/20 focus:border-accent/50 focus:shadow-[0_0_0_3px_rgba(233,180,76,0.12)]"
                 aria-label="Default subtitle language"
               >
                 {PLAYBACK_LANGUAGE_OPTIONS.map((option) => (
@@ -380,7 +380,7 @@ export function SettingsClient() {
               </select>
             </label>
             <label className="block">
-              <span className="mono text-[0.55rem] uppercase tracking-[0.14em] text-mist/55">
+              <span className="mono text-[0.66rem] uppercase tracking-[0.14em] text-mist/75">
                 Subtitles
               </span>
               <select
@@ -388,7 +388,7 @@ export function SettingsClient() {
                 onChange={(event) =>
                   updatePlayback({ subtitles: event.target.value === "auto" ? "auto" : "off" })
                 }
-                className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-ink/60 px-3 text-xs text-white outline-none transition focus:border-accent/35"
+                className="mt-2 h-11 w-full rounded-xl border border-white/12 bg-black/35 px-3.5 text-[0.82rem] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] outline-none transition hover:border-white/20 focus:border-accent/50 focus:shadow-[0_0_0_3px_rgba(233,180,76,0.12)]"
                 aria-label="Default subtitle mode"
               >
                 <option value="off">Off</option>
@@ -396,7 +396,7 @@ export function SettingsClient() {
               </select>
             </label>
             <label className="block">
-              <span className="mono text-[0.55rem] uppercase tracking-[0.14em] text-mist/55">
+              <span className="mono text-[0.66rem] uppercase tracking-[0.14em] text-mist/75">
                 Quality
               </span>
               <select
@@ -406,7 +406,7 @@ export function SettingsClient() {
                     quality: event.target.value as typeof playback.quality,
                   })
                 }
-                className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-ink/60 px-3 text-xs text-white outline-none transition focus:border-accent/35"
+                className="mt-2 h-11 w-full rounded-xl border border-white/12 bg-black/35 px-3.5 text-[0.82rem] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] outline-none transition hover:border-white/20 focus:border-accent/50 focus:shadow-[0_0_0_3px_rgba(233,180,76,0.12)]"
                 aria-label="Default playback quality"
               >
                 {PLAYBACK_QUALITY_OPTIONS.map((option) => (
@@ -417,18 +417,18 @@ export function SettingsClient() {
               </select>
             </label>
           </div>
-          <p className="mt-3 text-[0.68rem] leading-5 text-mist/40">
+          <p className="mt-3 text-[0.68rem] leading-5 text-mist/85">
             A release without the preferred audio language keeps its original track; the player
             lists every track the manifest carries.
           </p>
         </section>
 
-        <section className="rounded-xl border border-white/[0.08] bg-[#0e0c09] p-5">
+        <section className="glass-card glass-sheen p-5">
           <div className="flex items-center gap-2">
             <UserRound className="size-4 text-accent" />
-            <h2 className="font-display text-sm font-semibold text-white">Local profile</h2>
+            <h2 className="font-display text-[1.08rem] leading-none text-[#f6f0e3]">Local profile</h2>
           </div>
-          <p className="mt-3 text-xs leading-6 text-mist/65">
+          <p className="mt-3 text-[0.84rem] leading-6 text-mist/85">
             Your history and favourites are keyed to an anonymous cookie and stored in this
             deployment. Resetting creates a new profile and deletes the previous history and
             favourites.
@@ -437,7 +437,7 @@ export function SettingsClient() {
             type="button"
             onClick={() => void resetProfile()}
             disabled={resetting}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-red-400/20 bg-red-400/[0.06] px-3.5 py-2 text-xs font-medium text-red-200 transition hover:bg-red-400/[0.12] disabled:opacity-50"
+            className="mt-4 inline-flex min-h-10 items-center gap-1.5 rounded-full border border-red-400/25 bg-red-400/[0.07] px-4 text-[0.78rem] font-medium text-red-200 transition hover:bg-red-400/[0.14] disabled:opacity-50"
           >
             {resetting ? <LoaderCircle className="size-3.5 spinner" /> : <Trash2 className="size-3.5" />}
             Reset local profile
@@ -445,22 +445,22 @@ export function SettingsClient() {
         </section>
       </div>
 
-      <section className="mt-8 rounded-xl border border-white/[0.08] bg-[#0e0c09] p-5">
+      <section className="glass-card glass-sheen mt-8 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Layers className="size-4 text-accent" />
-            <h2 className="font-display text-sm font-semibold text-white">
+            <h2 className="font-display text-[1.08rem] leading-none text-[#f6f0e3]">
               Catalogue &amp; stream addons
             </h2>
-            <span className="rounded-full border border-white/10 px-2 py-0.5 text-[0.6rem] uppercase tracking-[0.12em] text-mist/55">
+            <span className="rounded-full border border-white/10 px-2 py-0.5 text-[0.68rem] uppercase tracking-[0.12em] text-mist/75">
               {addons?.addons.filter((addon) => addon.enabled).length ?? 0} active
             </span>
           </div>
-          <span className="text-[0.65rem] text-mist/40">
+          <span className="text-[0.65rem] text-mist/85">
             Torrent engine: {addons?.torrentEngine ?? "enabled"}
           </span>
         </div>
-        <p className="mt-2 max-w-3xl text-xs leading-6 text-mist/60">
+        <p className="mt-2 max-w-3xl text-[0.84rem] leading-6 text-mist/85">
           Addons provide the worldwide catalogue, streams and subtitles through the open Stremio
           addon protocol. The three defaults are all you need; paste any addon manifest URL to
           add more.
@@ -471,13 +471,13 @@ export function SettingsClient() {
             value={addonUrl}
             onChange={(event) => setAddonUrl(event.target.value)}
             placeholder="https://example.com/addon/manifest.json"
-            className="h-10 flex-1 rounded-full border border-white/10 bg-ink/60 px-4 text-xs text-white outline-none transition placeholder:text-mist/35 focus:border-accent/35"
+            className="h-11 flex-1 rounded-full border border-white/12 bg-black/35 px-4 text-[0.82rem] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] outline-none transition placeholder:text-mist/55 focus:border-accent/50 focus:shadow-[0_0_0_3px_rgba(233,180,76,0.12)]"
             aria-label="Addon manifest URL"
           />
           <button
             type="submit"
             disabled={addonBusy === "install" || !addonUrl.trim()}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-ink transition hover:bg-white/90 disabled:opacity-50"
+            className="btn-accent h-11 justify-center px-5 text-[0.82rem] disabled:cursor-not-allowed disabled:opacity-45"
           >
             {addonBusy === "install" ? (
               <LoaderCircle className="size-3.5 spinner" />
@@ -500,10 +500,10 @@ export function SettingsClient() {
                 disabled={installed || addonBusy === "install"}
                 onClick={() => setAddonUrl(entry.url)}
                 className={cn(
-                  "rounded-full border px-2.5 py-1 text-[0.62rem] transition",
+                  "min-h-8 rounded-full border px-3 py-1.5 text-[0.68rem] transition",
                   installed
                     ? "border-accent/20 bg-accent/[0.06] text-accent/70"
-                    : "border-white/10 text-mist/60 hover:border-white/20 hover:text-white",
+                    : "border-white/10 text-mist/75 hover:border-white/20 hover:text-white",
                 )}
                 title={entry.description}
               >
@@ -531,28 +531,28 @@ export function SettingsClient() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm font-medium text-white">{addon.name}</p>
-                  <span className="rounded-full border border-white/10 px-1.5 py-0.5 text-[0.55rem] text-mist/45">
+                  <span className="rounded-full border border-white/10 px-1.5 py-0.5 text-[0.66rem] text-mist/85">
                     v{addon.version}
                   </span>
                   {addon.capabilities.catalog && (
-                    <span className="rounded-md border border-accent/20 bg-accent/[0.06] px-1.5 py-0.5 text-[0.55rem] text-accent/80">
+                    <span className="rounded-md border border-accent/20 bg-accent/[0.06] px-1.5 py-0.5 text-[0.66rem] text-accent/80">
                       catalogue
                     </span>
                   )}
                   {addon.capabilities.stream && (
-                    <span className="rounded-md border border-white/10 px-1.5 py-0.5 text-[0.55rem] text-mist/50">
+                    <span className="rounded-md border border-white/10 px-1.5 py-0.5 text-[0.66rem] text-mist/70">
                       streams
                     </span>
                   )}
                   {addon.capabilities.subtitles && (
-                    <span className="rounded-md border border-white/10 px-1.5 py-0.5 text-[0.55rem] text-mist/50">
+                    <span className="rounded-md border border-white/10 px-1.5 py-0.5 text-[0.66rem] text-mist/70">
                       subtitles
                     </span>
                   )}
                 </div>
-                <p className="mt-0.5 truncate font-mono text-[0.6rem] text-mist/35">{addon.url}</p>
+                <p className="mt-0.5 truncate font-mono text-[0.68rem] text-mist/55">{addon.url}</p>
                 {addon.description && (
-                  <p className="mt-1 line-clamp-2 text-[0.68rem] leading-5 text-mist/55">
+                  <p className="mt-1 line-clamp-2 text-[0.68rem] leading-5 text-mist/75">
                     {addon.description}
                   </p>
                 )}
@@ -563,7 +563,7 @@ export function SettingsClient() {
                   onClick={() => void toggleAddon(addon.id, !addon.enabled)}
                   disabled={addonBusy === addon.id}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[0.68rem] font-medium transition disabled:opacity-50",
+                    "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-[0.74rem] font-medium transition disabled:opacity-50",
                     addon.enabled
                       ? "border-accent/30 bg-accent/[0.08] text-accent"
                       : "border-white/10 text-mist hover:text-white",
@@ -583,7 +583,7 @@ export function SettingsClient() {
                   onClick={() => void removeAddon(addon.id)}
                   disabled={addonBusy === addon.id}
                   aria-label={`Remove ${addon.name}`}
-                  className="grid size-8 place-items-center rounded-full border border-white/10 text-mist transition hover:border-red-400/30 hover:text-red-300 disabled:opacity-50"
+                  className="grid size-9 place-items-center rounded-full border border-white/12 text-mist transition hover:border-red-400/35 hover:text-red-300 disabled:opacity-50"
                 >
                   <Trash2 className="size-3.5" />
                 </button>
@@ -591,22 +591,22 @@ export function SettingsClient() {
             </div>
           ))}
           {addons && addons.addons.length === 0 && (
-            <p className="glass-soft rounded-xl p-5 text-center text-xs text-mist/55">
+            <p className="glass-soft rounded-xl p-5 text-center text-xs text-mist/75">
               No addons installed. Add Cinemeta to restore the worldwide catalogue.
             </p>
           )}
         </div>
       </section>
 
-      <section className="mt-8 rounded-xl border border-white/[0.08] bg-[#0e0c09] p-5">
+      <section className="glass-card glass-sheen mt-8 p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <span className="grid size-9 place-items-center rounded-xl border border-white/10 bg-ink text-white">
+            <span className="glass-soft grid size-10 place-items-center rounded-xl text-white">
               <Code2 className="size-4" />
             </span>
             <div>
-              <h2 className="font-display text-sm font-semibold text-white">Source &amp; deployment</h2>
-              <p className="mt-0.5 text-xs text-mist/55">
+              <h2 className="font-display text-[1.08rem] leading-none text-[#f6f0e3]">Source &amp; deployment</h2>
+              <p className="mt-0.5 text-xs text-mist/75">
                 Next.js · TypeScript · Tailwind CSS · PostgreSQL/SQLite · GPL-3.0
               </p>
             </div>
@@ -616,7 +616,7 @@ export function SettingsClient() {
               href={REPO_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3.5 py-2 text-xs text-mist transition hover:text-white"
+              className="glass-soft inline-flex min-h-9 items-center gap-1.5 rounded-full px-4 text-[0.78rem] text-mist transition hover:border-white/25 hover:text-white"
             >
               <Code2 className="size-3.5" />
               GitHub repository
@@ -625,14 +625,14 @@ export function SettingsClient() {
               href={`${REPO_URL}/tree/main/docs`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3.5 py-2 text-xs text-mist transition hover:text-white"
+              className="glass-soft inline-flex min-h-9 items-center gap-1.5 rounded-full px-4 text-[0.78rem] text-mist transition hover:border-white/25 hover:text-white"
             >
               <Globe2 className="size-3.5" />
               Documentation
             </a>
           </div>
         </div>
-        <p className="mt-4 border-t border-white/[0.05] pt-4 text-[0.68rem] leading-5 text-mist/35">
+        <p className="mt-4 border-t border-white/[0.05] pt-4 text-[0.68rem] leading-5 text-mist/55">
           Self-hosting note: set SESSION_SECRET, ADMIN_TOKEN and DATABASE_URL before exposing this
           deployment. See docs/DEPLOYMENT.md for Cloud Run and Cloud SQL instructions.
         </p>

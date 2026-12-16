@@ -52,7 +52,7 @@ export function HomeClient() {
     return (
       <div className="-mt-[76px]">
         <div className="px-[var(--page-gutter)] pt-[92px]">
-          <div className="skeleton relative h-[560px] w-full rounded-[1.5rem] lg:h-[660px]">
+          <div className="skeleton relative h-[520px] w-full rounded-[1.5rem] sm:h-[600px] lg:h-[660px]">
             <div className="absolute inset-x-0 bottom-12 max-w-2xl px-8">
               <div className="skeleton h-3 w-32 rounded" />
               <div className="skeleton mt-5 h-20 w-[min(560px,86%)] rounded-xl" />
@@ -81,7 +81,7 @@ export function HomeClient() {
           <RefreshCw className="size-4" />
           Try again
         </button>
-        <p className="mono mt-4 text-[0.6rem] uppercase tracking-[0.14em] text-mist/45">
+        <p className="mono mt-4 text-[0.68rem] uppercase tracking-[0.14em] text-mist/65">
           Check the{" "}
           <a href="/api/health" className="text-accent hover:underline">
             API health endpoint
@@ -111,20 +111,22 @@ export function HomeClient() {
 
       {errors.length > 0 && showWarnings && (
         <div className="mx-auto mt-5 w-full max-w-[1600px] px-[var(--page-gutter)]">
-          <div className="flex items-start gap-3 rounded-xl border border-accent/20 bg-accent/[0.06] px-4 py-3 text-xs text-accent-soft/85">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-accent" />
+          <div className="glass-soft flex flex-col gap-3 rounded-2xl border-accent/25 px-4 py-3.5 text-xs text-accent-soft/90 sm:flex-row sm:items-start">
+            <TriangleAlert className="mt-0.5 hidden size-4 shrink-0 text-accent sm:block" />
             <div className="flex-1">
-              <p className="mono text-[0.6rem] uppercase tracking-[0.14em] text-accent">
+              <p className="mono flex items-center gap-2 text-[0.68rem] uppercase tracking-[0.14em] text-accent">
+                <TriangleAlert className="size-3.5 shrink-0 sm:hidden" />
                 Some providers did not respond
               </p>
-              <p className="mt-1 leading-5">
+              <p className="mt-1.5 leading-5 text-mist/85">
                 {errors.map((entry) => `${entry.providerName}: ${entry.message}`).join(" · ")}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setShowWarnings(false)}
-              className="text-accent/60 transition hover:text-accent"
+              aria-label="Dismiss provider warnings"
+              className="self-start rounded-full border border-accent/25 px-3.5 py-1.5 font-medium text-accent-soft transition hover:bg-accent/10"
             >
               Dismiss
             </button>
@@ -132,7 +134,7 @@ export function HomeClient() {
         </div>
       )}
 
-      <div className="marquee mt-7 overflow-hidden border-y border-white/[0.06] py-3">
+      <div className="marquee mt-7 overflow-hidden border-y border-white/[0.07] bg-white/[0.012] py-2.5">
         <div className="marquee-track gap-10">
           {[0, 1].map((pass) => (
             <div key={pass} className="flex shrink-0 items-center gap-10" aria-hidden={pass === 1}>
@@ -140,9 +142,10 @@ export function HomeClient() {
                 <Link
                   key={entry.label}
                   href={entry.href}
-                  className="mono flex items-center gap-3 whitespace-nowrap text-[0.6rem] uppercase tracking-[0.22em] text-mist/60 transition hover:text-accent"
+                  tabIndex={pass === 1 ? -1 : undefined}
+                  className="mono flex items-center gap-3 whitespace-nowrap px-1 py-1.5 text-[0.68rem] uppercase tracking-[0.2em] text-mist/70 transition hover:text-accent"
                 >
-                  <span className="size-1 rounded-full bg-accent/60" />
+                  <span className="size-1 rounded-full bg-accent/70" />
                   {entry.label}
                 </Link>
               ))}
@@ -158,9 +161,12 @@ export function HomeClient() {
           <div className="grid gap-3 sm:grid-cols-2">
             <Link
               href="/browse?type=movie"
-              className="group relative flex min-h-[148px] flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.08] bg-panel p-6 transition hover:border-accent/35"
+              className="glass-card glass-sheen group relative flex min-h-[156px] flex-col justify-between overflow-hidden p-6 transition duration-300 hover:-translate-y-0.5 hover:border-accent/40"
             >
-              <span className="absolute -right-6 -top-8 text-accent/[0.06] transition group-hover:text-accent/[0.1]">
+              <span
+                aria-hidden="true"
+                className="absolute -right-6 -top-8 text-accent/[0.07] transition duration-500 group-hover:rotate-6 group-hover:text-accent/[0.13]"
+              >
                 <Film className="size-40" strokeWidth={0.6} />
               </span>
               <div>
@@ -168,19 +174,22 @@ export function HomeClient() {
                 <h2 className="display mt-2 text-4xl text-[#f6f0e3]">Every movie</h2>
               </div>
               <p className="mt-4 flex items-center justify-between gap-4">
-                <span className="mono text-[0.58rem] uppercase tracking-[0.14em] text-mist/55">
+                <span className="mono text-[0.68rem] uppercase tracking-[0.12em] text-mist/70">
                   50 per page · 19 genres
                 </span>
-                <span className="grid size-9 place-items-center rounded-full border border-white/12 text-mist transition group-hover:border-accent/40 group-hover:text-accent">
-                  <ArrowRight className="size-4" />
+                <span className="grid size-9 shrink-0 place-items-center rounded-full border border-white/15 bg-white/[0.04] text-mist transition group-hover:border-accent/50 group-hover:bg-accent/15 group-hover:text-accent">
+                  <ArrowRight className="size-4 transition group-hover:translate-x-0.5" />
                 </span>
               </p>
             </Link>
             <Link
               href="/browse?type=series"
-              className="group relative flex min-h-[148px] flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.08] bg-panel p-6 transition hover:border-accent/35"
+              className="glass-card glass-sheen group relative flex min-h-[156px] flex-col justify-between overflow-hidden p-6 transition duration-300 hover:-translate-y-0.5 hover:border-accent/40"
             >
-              <span className="absolute -right-6 -top-8 text-accent/[0.06] transition group-hover:text-accent/[0.1]">
+              <span
+                aria-hidden="true"
+                className="absolute -right-6 -top-8 text-accent/[0.07] transition duration-500 group-hover:-rotate-6 group-hover:text-accent/[0.13]"
+              >
                 <Tv className="size-40" strokeWidth={0.6} />
               </span>
               <div>
@@ -188,11 +197,11 @@ export function HomeClient() {
                 <h2 className="display mt-2 text-4xl text-[#f6f0e3]">Every series</h2>
               </div>
               <p className="mt-4 flex items-center justify-between gap-4">
-                <span className="mono text-[0.58rem] uppercase tracking-[0.14em] text-mist/55">
+                <span className="mono text-[0.68rem] uppercase tracking-[0.12em] text-mist/70">
                   Full episode lists · subtitles
                 </span>
-                <span className="grid size-9 place-items-center rounded-full border border-white/12 text-mist transition group-hover:border-accent/40 group-hover:text-accent">
-                  <ArrowRight className="size-4" />
+                <span className="grid size-9 shrink-0 place-items-center rounded-full border border-white/15 bg-white/[0.04] text-mist transition group-hover:border-accent/50 group-hover:bg-accent/15 group-hover:text-accent">
+                  <ArrowRight className="size-4 transition group-hover:translate-x-0.5" />
                 </span>
               </p>
             </Link>
@@ -214,7 +223,7 @@ export function HomeClient() {
                   Show all {data.shelves.length} shelves
                   <ArrowRight className="size-3.5 rotate-90" />
                 </button>
-                <p className="mono text-[0.55rem] uppercase tracking-[0.14em] text-mist/35">
+                <p className="mono text-[0.66rem] uppercase tracking-[0.14em] text-mist/60">
                   Or page through every title in Browse
                 </p>
               </div>
@@ -234,8 +243,8 @@ export function HomeClient() {
         )}
       </div>
 
-      <div className="mx-auto mt-16 flex max-w-[1600px] flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] px-[var(--page-gutter)] pt-6">
-        <p className="mono max-w-xl text-[0.56rem] uppercase leading-relaxed tracking-[0.14em] text-mist/40">
+      <div className="mx-auto mt-16 flex max-w-[1600px] flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] px-[var(--page-gutter)] pt-6">
+        <p className="mono max-w-xl text-[0.66rem] uppercase leading-relaxed tracking-[0.12em] text-mist/60">
           Cloud Peek hosts no video files · every title streams through the signed proxy
         </p>
         <button

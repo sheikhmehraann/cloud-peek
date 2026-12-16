@@ -539,7 +539,7 @@ export function ProvidersClient() {
                 onChange={(event) => setTokenInput(event.target.value)}
                 placeholder={adminProtected ? "Paste ADMIN_TOKEN" : "Optional admin token"}
                 autoComplete="off"
-                className="h-10 w-full rounded-full border border-white/10 bg-white/[0.04] pl-9 pr-3 text-xs text-white outline-none transition placeholder:text-mist/45 focus:border-white/25"
+                className="h-11 w-full rounded-full border border-white/12 bg-black/35 pl-9 pr-3 text-[0.82rem] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] outline-none transition placeholder:text-mist/50 focus:border-accent/45"
               />
             </div>
             <button
@@ -551,7 +551,7 @@ export function ProvidersClient() {
           </form>
         </div>
         {token && (
-          <div className="mt-3 flex items-center justify-between border-t border-white/[0.05] pt-3 text-[0.68rem] text-mist/50">
+          <div className="mt-3 flex items-center justify-between border-t border-white/[0.05] pt-3 text-[0.68rem] text-mist/75">
             <span className="flex items-center gap-1.5">
               <CheckCircle2 className="size-3.5 text-accent" />
               A token is saved in this browser
@@ -628,11 +628,11 @@ export function ProvidersClient() {
                       <h2 className="font-display text-base font-semibold text-white">
                         {provider.name}
                       </h2>
-                      <span className="rounded-full border border-white/10 px-2 py-0.5 text-[0.6rem] uppercase tracking-[0.14em] text-mist/55">
+                      <span className="rounded-full border border-white/10 px-2 py-0.5 text-[0.68rem] uppercase tracking-[0.14em] text-mist/75">
                         {provider.builtIn ? "built-in" : "plugin"} · v{provider.version}
                       </span>
                       {error && (
-                        <span className="rounded-full border border-red-400/20 bg-red-400/10 px-2 py-0.5 text-[0.6rem] text-red-300">
+                        <span className="rounded-full border border-red-400/20 bg-red-400/10 px-2 py-0.5 text-[0.68rem] text-red-300">
                           load error
                         </span>
                       )}
@@ -644,12 +644,12 @@ export function ProvidersClient() {
                       {provider.types.map((type) => (
                         <span
                           key={type}
-                          className="rounded-md border border-white/[0.08] px-1.5 py-0.5 text-[0.6rem] uppercase tracking-[0.12em] text-mist/60"
+                          className="rounded-md border border-white/[0.08] px-1.5 py-0.5 text-[0.68rem] uppercase tracking-[0.12em] text-mist/80"
                         >
                           {type}
                         </span>
                       ))}
-                      <span className="rounded-md border border-white/[0.08] px-1.5 py-0.5 text-[0.6rem] font-mono text-mist/40">
+                      <span className="rounded-md border border-white/[0.08] px-1.5 py-0.5 text-[0.68rem] font-mono text-mist/65">
                         {provider.id}
                       </span>
                     </div>
@@ -657,7 +657,7 @@ export function ProvidersClient() {
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-3 sm:pl-4">
-                  <span className={cn("text-xs", provider.enabled ? "text-accent" : "text-mist/50")}>
+                  <span className={cn("text-xs", provider.enabled ? "text-accent" : "text-mist/75")}>
                     {provider.enabled ? "Enabled" : "Disabled"}
                   </span>
                   <button
@@ -704,11 +704,11 @@ export function ProvidersClient() {
                         <p className="text-sm font-medium text-white">
                           {plugin.manifest?.name ?? plugin.id}
                         </p>
-                        <span className="rounded-full border border-white/10 px-2 py-0.5 text-[0.6rem] uppercase tracking-[0.12em] text-mist/55">
+                        <span className="rounded-full border border-white/10 px-2 py-0.5 text-[0.68rem] uppercase tracking-[0.12em] text-mist/75">
                           {plugin.manifest?.version ? `v${plugin.manifest.version}` : "broken"}
                         </span>
                         {plugin.broken && (
-                          <span className="rounded-full border border-red-400/20 bg-red-400/10 px-2 py-0.5 text-[0.6rem] text-red-300">
+                          <span className="rounded-full border border-red-400/20 bg-red-400/10 px-2 py-0.5 text-[0.68rem] text-red-300">
                             invalid
                           </span>
                         )}
@@ -717,7 +717,7 @@ export function ProvidersClient() {
                         {plugin.manifest?.description ?? plugin.error}
                       </p>
                       {plugin.manifest && (
-                        <p className="mt-1.5 font-mono text-[0.62rem] text-mist/35">
+                        <p className="mt-1.5 font-mono text-[0.68rem] text-mist/80">
                           {plugin.manifest.domains.join(" · ")}
                         </p>
                       )}
@@ -762,7 +762,7 @@ export function ProvidersClient() {
                 <h2 className="font-display text-lg font-semibold text-white">
                   Extension catalogue
                 </h2>
-                <p className="mt-1 text-xs leading-5 text-mist/55">
+                <p className="mt-1 text-xs leading-5 text-mist/75">
                   {catalogPlugins.length} extensions from{" "}
                   {repositories.filter((repository) => repository.catalog).length} synced
                   repositories · {installableCount} browser-compatible
@@ -787,7 +787,7 @@ export function ProvidersClient() {
 
             {communitySync && (communitySync.running || communitySync.total > 0) && (
               <div className="glass-soft mt-3 rounded-xl px-3 py-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[0.65rem] text-mist/50">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[0.65rem] text-mist/75">
                   <span>
                     {communitySync.running
                       ? `Background sync: ${communitySync.done} of ${communitySync.total} repositories`
@@ -804,7 +804,7 @@ export function ProvidersClient() {
                   />
                 </div>
                 {communitySync.lastError && (
-                  <p className="mt-1.5 truncate text-[0.62rem] text-amber-200/70">
+                  <p className="mt-1.5 truncate text-[0.68rem] text-amber-200/70">
                     {communitySync.lastError}
                   </p>
                 )}
@@ -818,13 +818,13 @@ export function ProvidersClient() {
             <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
               <label className="relative flex-1">
                 <span className="sr-only">Search extensions</span>
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-mist/40" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-mist/65" />
                 <input
                   type="search"
                   value={catalogQuery}
                   onChange={(event) => setCatalogQuery(event.target.value)}
                   placeholder="Search extensions, languages or repositories"
-                  className="h-10 w-full rounded-full border border-white/10 bg-white/[0.04] pl-9 pr-4 text-xs text-white outline-none transition placeholder:text-mist/35 focus:border-white/25"
+                  className="h-11 w-full rounded-full border border-white/12 bg-black/35 pl-9 pr-4 text-[0.82rem] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] outline-none transition placeholder:text-mist/50 focus:border-accent/45"
                 />
               </label>
               <div className="flex gap-1.5">
@@ -873,31 +873,31 @@ export function ProvidersClient() {
                               <p className="text-sm font-medium text-white">{plugin.name}</p>
                               <span
                                 className={cn(
-                                  "rounded-full border px-1.5 py-0.5 text-[0.55rem] uppercase tracking-[0.1em]",
+                                  "rounded-full border px-1.5 py-0.5 text-[0.66rem] uppercase tracking-[0.1em]",
                                   statusBadge(plugin.status),
                                 )}
                               >
                                 {plugin.status}
                               </span>
                               {plugin.language && (
-                                <span className="text-[0.6rem] uppercase text-mist/40">
+                                <span className="text-[0.68rem] uppercase text-mist/65">
                                   {plugin.language}
                                 </span>
                               )}
                             </div>
-                            <p className="mt-0.5 truncate text-[0.6rem] text-mist/35">
+                            <p className="mt-0.5 truncate text-[0.68rem] text-mist/80">
                               {plugin.repositoryName}
                             </p>
-                            <p className="mt-1 line-clamp-2 text-[0.7rem] leading-5 text-mist/55">
+                            <p className="mt-1 line-clamp-2 text-[0.7rem] leading-5 text-mist/75">
                               {plugin.description ?? "No description supplied."}
                             </p>
                             <div className="mt-2 flex flex-wrap items-center gap-1.5">
                               <span
                                 className={cn(
-                                  "rounded-md border px-1.5 py-0.5 text-[0.58rem] font-medium",
+                                  "rounded-md border px-1.5 py-0.5 text-[0.66rem] font-medium",
                                   plugin.compatible
                                     ? "border-accent/20 bg-accent/[0.06] text-accent/80"
-                                    : "border-white/10 text-mist/45",
+                                    : "border-white/10 text-mist/70",
                                 )}
                               >
                                 {plugin.compatible ? "web compatible" : "Android / incompatible"}
@@ -905,14 +905,14 @@ export function ProvidersClient() {
                               {plugin.types.map((type) => (
                                 <span
                                   key={type}
-                                  className="rounded-md border border-white/[0.07] px-1.5 py-0.5 text-[0.58rem] text-mist/40"
+                                  className="rounded-md border border-white/[0.07] px-1.5 py-0.5 text-[0.66rem] text-mist/65"
                                 >
                                   {type}
                                 </span>
                               ))}
                             </div>
                             {!plugin.compatible && plugin.incompatibilityReason && (
-                              <p className="mt-2 text-[0.65rem] leading-5 text-mist/45">
+                              <p className="mt-2 text-[0.65rem] leading-5 text-mist/70">
                                 {plugin.incompatibilityReason}
                               </p>
                             )}
@@ -943,7 +943,7 @@ export function ProvidersClient() {
                                   Install
                                 </button>
                               ) : (
-                                <span className="inline-flex items-center gap-1.5 text-[0.65rem] text-mist/40">
+                                <span className="inline-flex items-center gap-1.5 text-[0.65rem] text-mist/65">
                                   <XCircle className="size-3" />
                                   Not installable here
                                 </span>
@@ -953,7 +953,7 @@ export function ProvidersClient() {
                                   href={plugin.webManifestUrl}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="grid size-6 place-items-center rounded-full text-mist/40 transition hover:text-white"
+                                  className="grid size-6 place-items-center rounded-full text-mist/65 transition hover:text-white"
                                   aria-label="Open plugin manifest"
                                 >
                                   <ExternalLink className="size-3" />
@@ -967,7 +967,7 @@ export function ProvidersClient() {
                   })}
                 </div>
                 {filteredCatalog.length > EXTENSION_PAGE_SIZE && (
-                  <div className="mt-4 flex items-center justify-between gap-3 text-[0.68rem] text-mist/50">
+                  <div className="mt-4 flex items-center justify-between gap-3 text-[0.68rem] text-mist/75">
                     <span>
                       Page {catalogPageSafe + 1} of {catalogPageCount}
                     </span>
@@ -976,7 +976,7 @@ export function ProvidersClient() {
                         type="button"
                         onClick={() => setCatalogPage(Math.max(0, catalogPageSafe - 1))}
                         disabled={catalogPageSafe === 0}
-                        className="rounded-full border border-white/10 px-3 py-1.5 text-mist transition hover:text-white disabled:opacity-40"
+                        className="glass-soft grid size-10 place-items-center rounded-full text-mist transition hover:border-white/25 hover:text-white disabled:opacity-40"
                       >
                         Previous
                       </button>
@@ -986,7 +986,7 @@ export function ProvidersClient() {
                           setCatalogPage(Math.min(catalogPageCount - 1, catalogPageSafe + 1))
                         }
                         disabled={catalogPageSafe >= catalogPageCount - 1}
-                        className="rounded-full border border-white/10 px-3 py-1.5 text-mist transition hover:text-white disabled:opacity-40"
+                        className="glass-soft grid size-10 place-items-center rounded-full text-mist transition hover:border-white/25 hover:text-white disabled:opacity-40"
                       >
                         Next
                       </button>
@@ -996,13 +996,13 @@ export function ProvidersClient() {
               </>
             ) : (
               <div className="mt-4 glass rounded-2xl p-8 text-center">
-                <Puzzle className="mx-auto size-6 text-mist/40" />
+                <Puzzle className="mx-auto size-6 text-mist/65" />
                 <p className="mt-3 text-sm text-white">
                   {catalogPlugins.length === 0
                     ? "Community directory imported"
                     : "No extensions match this filter"}
                 </p>
-                <p className="mx-auto mt-1 max-w-md text-xs leading-5 text-mist/50">
+                <p className="mx-auto mt-1 max-w-md text-xs leading-5 text-mist/75">
                   {catalogPlugins.length === 0
                     ? "Cloud Peek is syncing every repository in the background. Extensions appear here automatically as each catalogue arrives."
                     : "Try a different search or filter."}
@@ -1023,12 +1023,12 @@ export function ProvidersClient() {
               <label htmlFor="repo-url" className="text-xs font-medium text-white">
                 Add a CloudStream-format repository
               </label>
-              <p className="mt-1 text-[0.68rem] leading-5 text-mist/50">
+              <p className="mt-1 text-[0.68rem] leading-5 text-mist/75">
                 Paste an HTTPS repository.json URL, or use a CloudStream Pro short code such as{" "}
-                <code className="text-white/70">864</code>,{" "}
-                <code className="text-white/70">phisher</code>, <code className="text-white/70">mega</code>,{" "}
-                <code className="text-white/70">csx</code>, <code className="text-white/70">french</code> or{" "}
-                <code className="text-white/70">italian</code>. Android extensions are catalogued but
+                <code className="text-white/85">864</code>,{" "}
+                <code className="text-white/85">phisher</code>, <code className="text-white/85">mega</code>,{" "}
+                <code className="text-white/85">csx</code>, <code className="text-white/85">french</code> or{" "}
+                <code className="text-white/85">italian</code>. Android extensions are catalogued but
                 never downloaded.
               </p>
             </div>
@@ -1039,7 +1039,7 @@ export function ProvidersClient() {
                 value={repoInput}
                 onChange={(event) => setRepoInput(event.target.value)}
                 placeholder="https://example.com/repository.json or 864"
-                className="h-10 min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.04] px-4 text-xs text-white outline-none transition placeholder:text-mist/35 focus:border-white/25"
+                className="h-11 min-w-0 flex-1 rounded-full border border-white/12 bg-black/35 px-4 text-[0.82rem] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] outline-none transition placeholder:text-mist/50 focus:border-accent/45"
               />
               <button
                 type="submit"
@@ -1060,7 +1060,7 @@ export function ProvidersClient() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-medium text-white">Community repository directory</p>
-                <p className="mt-1 max-w-2xl text-[0.68rem] leading-5 text-mist/50">
+                <p className="mt-1 max-w-2xl text-[0.68rem] leading-5 text-mist/75">
                   Popular public CloudStream repositories. Add one to catalogue its extensions;
                   browser-compatible web plugins become installable automatically.
                 </p>
@@ -1087,9 +1087,9 @@ export function ProvidersClient() {
                 <p className="text-[0.7rem] font-medium text-white">
                   XKiLLER&apos;s CloudStream Pro bundle
                 </p>
-                <p className="mt-0.5 text-[0.63rem] leading-5 text-mist/50">
+                <p className="mt-0.5 text-[0.63rem] leading-5 text-mist/75">
                   CloudStream Pro seeds these six repositories on a fresh Android install. They run
-                  Android <code className="text-white/60">.cs3</code> plugins, so Cloud Peek
+                  Android <code className="text-white/80">.cs3</code> plugins, so Cloud Peek
                   catalogues them without executing them.
                 </p>
               </div>
@@ -1125,18 +1125,18 @@ export function ProvidersClient() {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <p className="text-xs font-medium text-white">{entry.name}</p>
                         {entry.proDefault && (
-                          <span className="rounded-full border border-accent/20 bg-accent/[0.07] px-1.5 py-0.5 text-[0.58rem] text-accent/90">
+                          <span className="rounded-full border border-accent/20 bg-accent/[0.07] px-1.5 py-0.5 text-[0.66rem] text-accent/90">
                             Pro default
                           </span>
                         )}
-                        <span className="rounded-full border border-white/10 px-1.5 py-0.5 text-[0.58rem] text-mist/55">
+                        <span className="rounded-full border border-white/12 bg-white/[0.03] px-2 py-0.5 text-[0.66rem] text-mist/80">
                           {entry.language}
                         </span>
-                        <span className="rounded-full border border-white/10 px-1.5 py-0.5 text-[0.58rem] text-mist/55">
+                        <span className="rounded-full border border-white/12 bg-white/[0.03] px-2 py-0.5 text-[0.66rem] text-mist/80">
                           {entry.pluginCount} plugins
                         </span>
                       </div>
-                      <p className="mt-1 text-[0.65rem] leading-5 text-mist/45">
+                      <p className="mt-1 text-[0.65rem] leading-5 text-mist/70">
                         {entry.description}
                       </p>
                     </div>
@@ -1173,13 +1173,13 @@ export function ProvidersClient() {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-xs font-medium text-white">Community repositories</p>
-                <p className="mt-1 max-w-2xl text-[0.68rem] leading-5 text-mist/50">
+                <p className="mt-1 max-w-2xl text-[0.68rem] leading-5 text-mist/75">
                   {repositories.length} repositories imported from the official CloudStream
                   index plus the curated bundle. Every catalogue is synced in the background, and
                   browser-compatible plugins are installed automatically.
                 </p>
                 {communitySync && (
-                  <p className="mt-1.5 text-[0.65rem] text-mist/40">
+                  <p className="mt-1.5 text-[0.65rem] text-mist/65">
                     {communitySync.running
                       ? `Syncing ${communitySync.done}/${communitySync.total} repositories…`
                       : `Last sync: ${communitySync.done}/${communitySync.total} repositories · ${communitySync.failed} failed · ${communitySync.installed} plugins installed`}
@@ -1202,13 +1202,13 @@ export function ProvidersClient() {
             </div>
             <label className="relative mt-3 block">
               <span className="sr-only">Search repositories</span>
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-mist/40" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-mist/65" />
               <input
                 type="search"
                 value={repoQuery}
                 onChange={(event) => setRepoQuery(event.target.value)}
                 placeholder="Search repositories by name or URL"
-                className="h-10 w-full rounded-full border border-white/10 bg-white/[0.04] pl-9 pr-4 text-xs text-white outline-none transition placeholder:text-mist/35 focus:border-white/25"
+                className="h-11 w-full rounded-full border border-white/12 bg-black/35 pl-9 pr-4 text-[0.82rem] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] outline-none transition placeholder:text-mist/50 focus:border-accent/45"
               />
             </label>
           </div>
@@ -1223,10 +1223,10 @@ export function ProvidersClient() {
                   <p className="text-sm font-medium text-white">
                     {repository.catalog?.repositoryName ?? repository.name ?? "Unnamed repository"}
                   </p>
-                  <p className="mt-1 truncate font-mono text-[0.65rem] text-mist/40">
+                  <p className="mt-1 truncate font-mono text-[0.65rem] text-mist/65">
                     {repository.url}
                   </p>
-                  <p className="mt-1 text-[0.65rem] text-mist/45">
+                  <p className="mt-1 text-[0.65rem] text-mist/70">
                     Last synced {formatDate(repository.lastSyncedAt)}
                     {repository.catalog
                       ? ` · ${repository.catalog.plugins.length} plugins`
@@ -1279,7 +1279,7 @@ export function ProvidersClient() {
           </div>
 
           {repositoryPageCount > 1 && (
-            <div className="flex items-center justify-between gap-3 text-[0.68rem] text-mist/50">
+            <div className="flex items-center justify-between gap-3 text-[0.68rem] text-mist/75">
               <span>
                 Page {repositoryPageSafe + 1} of {repositoryPageCount} ·{" "}
                 {filteredRepositories.length} matching repositories
@@ -1289,7 +1289,7 @@ export function ProvidersClient() {
                   type="button"
                   onClick={() => setRepoPage(Math.max(0, repositoryPageSafe - 1))}
                   disabled={repositoryPageSafe === 0}
-                  className="rounded-full border border-white/10 px-3 py-1.5 text-mist transition hover:text-white disabled:opacity-40"
+                  className="glass-soft grid size-10 place-items-center rounded-full text-mist transition hover:border-white/25 hover:text-white disabled:opacity-40"
                 >
                   Previous
                 </button>
@@ -1299,7 +1299,7 @@ export function ProvidersClient() {
                     setRepoPage(Math.min(repositoryPageCount - 1, repositoryPageSafe + 1))
                   }
                   disabled={repositoryPageSafe >= repositoryPageCount - 1}
-                  className="rounded-full border border-white/10 px-3 py-1.5 text-mist transition hover:text-white disabled:opacity-40"
+                  className="glass-soft grid size-10 place-items-center rounded-full text-mist transition hover:border-white/25 hover:text-white disabled:opacity-40"
                 >
                   Next
                 </button>
@@ -1315,20 +1315,20 @@ export function ProvidersClient() {
 
           <div className="rounded-2xl border border-sky-400/10 bg-sky-400/[0.03] p-4">
             <p className="text-xs font-medium text-sky-100/80">How repository compatibility works</p>
-            <p className="mt-1.5 text-[0.7rem] leading-6 text-mist/55">
-              CloudStream repositories publish a <code className="text-white/70">plugins.json</code>{" "}
-              list. Entries point at JVM <code className="text-white/70">.cs3</code> artifacts that
+            <p className="mt-1.5 text-[0.7rem] leading-6 text-mist/75">
+              CloudStream repositories publish a <code className="text-white/85">plugins.json</code>{" "}
+              list. Entries point at JVM <code className="text-white/85">.cs3</code> artifacts that
               depend on Android and DEX loading, so they cannot execute in a Windows browser.
               Cloud Peek accepts the same repository format for discovery, and installs only entries
-              that point to a <code className="text-white/70">.webplugin.json</code> manifest
-              through <code className="text-white/70">webUrl</code>. A repository author can publish
+              that point to a <code className="text-white/85">.webplugin.json</code> manifest
+              through <code className="text-white/85">webUrl</code>. A repository author can publish
               both side by side.
             </p>
           </div>
         </div>
       )}
 
-      <div className="mt-12 flex items-center gap-2 border-t border-white/[0.06] pt-5 text-[0.68rem] text-mist/40">
+      <div className="mt-12 flex items-center gap-2 border-t border-white/[0.06] pt-5 text-[0.68rem] text-mist/65">
         <PackageCheck className="size-3.5" />
         Plugin code runs in an isolated VM with a 20 second execution budget and declared domain
         allowlists.

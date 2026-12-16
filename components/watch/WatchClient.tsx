@@ -280,22 +280,24 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Link
           href={`/search?q=${encodeURIComponent(media.title)}`}
-          className="btn-ghost"
+          className="btn-ghost min-h-9 -ml-1 px-2"
         >
           <ArrowLeft className="size-3.5" />
           Back to search
         </Link>
         <div className="flex items-center gap-2">
-          <span className="chip hidden sm:inline-flex">{media.provider.name}</span>
+          <span className="hidden sm:block">
+            <span className="chip">{media.provider.name}</span>
+          </span>
           <button
             type="button"
             onClick={() => void toggleFavorite()}
             disabled={favoriteBusy}
             className={cn(
-              "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition disabled:opacity-50",
+              "glass-soft inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[0.8rem] font-medium transition disabled:opacity-50",
               favorite
-                ? "border-accent/40 bg-accent/10 text-accent-soft"
-                : "border-white/10 text-mist hover:border-accent/35 hover:text-white",
+                ? "border-accent/45 bg-accent/12 text-accent-soft"
+                : "text-mist hover:border-accent/35 hover:text-white",
             )}
             aria-pressed={favorite}
           >
@@ -311,7 +313,7 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
         </div>
       </div>
 
-      <div className="poster-frame overflow-hidden border border-white/[0.09] bg-black">
+      <div className="poster-frame relative overflow-hidden border border-white/[0.12] bg-black shadow-[0_40px_120px_-50px_rgba(0,0,0,0.95),0_0_90px_-54px_rgba(233,180,76,0.3)]">
         <VideoPlayer
           key={`${media.key}-${data.episode?.season ?? 0}-${data.episode?.number ?? 0}-${data.sources.map((source) => source.id).join("-")}`}
           sources={playerSources}
@@ -333,17 +335,28 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
         />
       </div>
 
-      <div className="mono mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.55rem] uppercase tracking-[0.12em] text-mist/45">
-        <span className="flex items-center gap-1.5">
-          <span className="size-1.5 rounded-full bg-accent" />
+      <div className="glass-soft mono mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl px-3.5 py-2.5 text-[0.66rem] uppercase tracking-[0.1em] text-mist/75">
+        <span className="flex items-center gap-1.5 text-[#f0e9db]">
+          <span className="size-1.5 rounded-full bg-accent shadow-[0_0_8px_rgba(233,180,76,0.8)]" />
           {data.sources.length} source{data.sources.length === 1 ? "" : "s"} ranked
         </span>
-        <span className="text-accent-soft/70">
+        <span aria-hidden="true" className="hidden h-3 w-px bg-white/15 sm:block" />
+        <span className="text-accent-soft/85">
           {audioLanguage} audio · {qualityLabel} · Subtitles{" "}
           {preferences.subtitles === "off" ? "off" : "auto"}
         </span>
-        <span>Signed proxy</span>
-        <span className="hidden sm:inline">Space play · ←/→ seek · C subtitles · F fullscreen</span>
+        <span aria-hidden="true" className="hidden h-3 w-px bg-white/15 md:block" />
+        <span className="hidden sm:inline">Signed proxy</span>
+        <span className="ml-auto hidden items-center gap-2 text-mist/55 xl:flex">
+          <kbd className="rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5">Space</kbd>
+          play
+          <kbd className="rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5">← →</kbd>
+          seek
+          <kbd className="rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5">C</kbd>
+          subtitles
+          <kbd className="rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5">F</kbd>
+          fullscreen
+        </span>
       </div>
 
       <div className="mt-9 grid gap-10 lg:grid-cols-[minmax(0,1fr)_370px] lg:gap-14">
@@ -361,13 +374,13 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
 
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-mist">
             {media.year && (
-              <span className="mono flex items-center gap-1.5 text-[0.62rem] tracking-[0.08em]">
+              <span className="mono flex items-center gap-1.5 text-[0.68rem] tracking-[0.08em]">
                 <CalendarDays className="size-3.5 text-mist/60" />
                 {media.year}
               </span>
             )}
             {formatRuntime(media.runtimeMinutes) && (
-              <span className="mono flex items-center gap-1.5 text-[0.62rem] tracking-[0.08em]">
+              <span className="mono flex items-center gap-1.5 text-[0.68rem] tracking-[0.08em]">
                 <Clock3 className="size-3.5 text-mist/60" />
                 {formatRuntime(media.runtimeMinutes)}
               </span>
@@ -378,19 +391,19 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
                 {media.rating.toFixed(1)}
               </span>
             )}
-            <span className="mono flex items-center gap-1.5 text-[0.62rem] tracking-[0.08em]">
+            <span className="mono flex items-center gap-1.5 text-[0.68rem] tracking-[0.08em]">
               <Tv className="size-3.5 text-mist/60" />
               {media.provider.name}
             </span>
           </div>
 
           {(media.genres?.length ?? 0) > 0 && (
-            <div className="mt-4 flex flex-wrap gap-1.5">
+            <div className="mt-4 flex flex-wrap gap-2">
               {media.genres?.map((genre) => (
                 <Link
                   key={genre}
                   href={`/search?q=${encodeURIComponent(genre)}`}
-                  className="chip px-2.5 py-1 text-[0.55rem] transition hover:border-accent/40 hover:text-accent-soft"
+                  className="chip min-h-8 px-3 py-1.5 text-[0.68rem] transition hover:border-accent/45 hover:text-accent-soft"
                 >
                   {genre}
                 </Link>
@@ -398,36 +411,40 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
             </div>
           )}
 
-          <p className="mt-6 max-w-3xl whitespace-pre-line text-[0.9rem] leading-7 text-mist">
+          <p className="mt-6 max-w-3xl whitespace-pre-line text-[0.95rem] leading-7 text-[#e9e1d2]/85">
             {media.description || "No synopsis was supplied by this provider."}
           </p>
 
           {(media.cast?.length ?? 0) > 0 && (
-            <div className="mt-7 border-t border-white/[0.06] pt-5">
-              <p className="eyebrow flex items-center gap-1.5">
-                <Users className="size-3.5" />
+            <div className="mt-8 border-t border-white/[0.08] pt-5">
+              <p className="eyebrow flex items-center gap-2">
+                <Users className="size-3.5 text-accent/80" />
                 Cast &amp; crew
               </p>
-              <p className="mt-2 max-w-3xl text-xs leading-6 text-mist/75">
+              <p className="mt-2.5 max-w-3xl text-[0.82rem] leading-6 text-mist/90">
                 {media.cast?.slice(0, 12).join(" · ")}
               </p>
             </div>
           )}
 
           {data.subtitles.length > 0 && (
-            <p className="mono mt-5 text-[0.56rem] uppercase tracking-[0.1em] text-mist/40">
-              Subtitles ·{" "}
-              {[...new Set(data.subtitles.map((subtitle) => languageLabel(subtitle.language)))].join(
-                " · ",
-              )}
+            <p className="mono mt-6 flex items-start gap-2 text-[0.68rem] uppercase leading-5 tracking-[0.08em] text-mist/60">
+              <span className="rounded-full border border-white/10 bg-white/[0.03] px-2 py-0.5 text-mist/85">
+                Subtitles
+              </span>
+              <span>
+                {[...new Set(data.subtitles.map((subtitle) => languageLabel(subtitle.language)))].join(
+                  " · ",
+                )}
+              </span>
             </p>
           )}
 
           {data.nextEpisode && (
-            <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/[0.08] bg-white/[0.02] px-5 py-4">
-              <div>
+            <div className="glass-card glass-sheen mt-8 flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+              <div className="min-w-0">
                 <p className="eyebrow eyebrow-accent">Up next</p>
-                <p className="mt-1 text-sm font-medium text-[#f0e9db]">
+                <p className="mt-1.5 text-sm font-medium text-[#f0e9db]">
                   S{data.nextEpisode.season} E{data.nextEpisode.number} ·{" "}
                   {data.nextEpisode.title}
                 </p>
@@ -435,7 +452,7 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
               <button
                 type="button"
                 onClick={goToNextEpisode}
-                className="btn-primary h-10 px-4 text-xs"
+                className="btn-primary h-10 shrink-0 px-4 text-xs"
               >
                 <Play className="size-3.5 fill-current" />
                 Play next
@@ -446,8 +463,8 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
 
         <aside className="lg:sticky lg:top-24 lg:self-start">
           {hasSeasons && season ? (
-            <div className="rounded-xl border border-white/[0.08] bg-[#0e0c09]">
-              <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3.5">
+            <div className="glass-card glass-sheen overflow-hidden">
+              <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-4 py-4">
                 <div>
                   <p className="eyebrow">Episodes</p>
                   <p className="mt-1 text-sm font-medium text-[#f0e9db]">
@@ -465,7 +482,7 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
                           ?.episodes[0];
                       if (target) goToEpisode(nextSeason, target.number);
                     }}
-                    className="mono appearance-none rounded-full border border-white/10 bg-white/[0.03] py-1.5 pl-3 pr-8 text-[0.62rem] uppercase tracking-[0.08em] text-[#f0e9db] outline-none transition focus:border-accent/40"
+                    className="mono h-9 appearance-none rounded-full border border-white/15 bg-white/[0.05] pl-3.5 pr-9 text-[0.68rem] uppercase tracking-[0.08em] text-[#f0e9db] outline-none transition hover:border-white/25 focus:border-accent/50"
                     aria-label="Choose season"
                   >
                     {data.media.seasons?.map((entry) => (
@@ -474,7 +491,7 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
                       </option>
                     ))}
                   </select>
-                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-mist" />
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-3.5 -translate-y-1/2 text-mist" />
                 </div>
               </div>
               <div className="no-scrollbar max-h-[560px] overflow-y-auto p-2">
@@ -487,42 +504,50 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
                       key={`${episode.season}-${episode.number}`}
                       type="button"
                       onClick={() => goToEpisode(episode.season, episode.number)}
+                      aria-current={active ? "true" : undefined}
                       className={cn(
-                        "group flex w-full items-center gap-3 rounded-lg border p-2 text-left transition",
+                        "group flex w-full items-center gap-3 rounded-xl border p-2 text-left transition",
                         active
-                          ? "border-accent/30 bg-accent/[0.07]"
-                          : "border-transparent hover:bg-white/[0.04]",
+                          ? "border-accent/35 bg-accent/[0.09] shadow-[inset_0_1px_0_rgba(255,233,194,0.08)]"
+                          : "border-transparent hover:border-white/10 hover:bg-white/[0.045]",
                       )}
                     >
-                      <span className="poster-frame relative aspect-video w-24 shrink-0 overflow-hidden border border-white/[0.06]">
+                      <span className="poster-frame relative aspect-video w-24 shrink-0 overflow-hidden border border-white/[0.08] bg-black">
                         <Poster
                           src={episode.poster ?? media.poster}
                           title={episode.title}
                           className="absolute inset-0"
                           sizes="96px"
                         />
-                        <span className="absolute inset-0 grid place-items-center bg-black/25">
+                        <span
+                          className={cn(
+                            "absolute inset-0 grid place-items-center transition",
+                            active ? "bg-black/35" : "bg-black/20 group-hover:bg-black/35",
+                          )}
+                        >
                           {active ? (
-                            <span className="flex items-end gap-0.5">
-                              <span className="h-2 w-1 rounded-full bg-accent" />
-                              <span className="h-3.5 w-1 rounded-full bg-accent" />
-                              <span className="h-2.5 w-1 rounded-full bg-accent" />
+                            <span className="flex h-5 items-end gap-[3px]">
+                              <span className="h-2.5 w-[3px] animate-pulse rounded-full bg-accent" />
+                              <span className="h-4 w-[3px] animate-pulse rounded-full bg-accent [animation-delay:150ms]" />
+                              <span className="h-3 w-[3px] animate-pulse rounded-full bg-accent [animation-delay:300ms]" />
                             </span>
                           ) : (
-                            <Play className="size-4 fill-white/80 text-white/80 opacity-0 transition group-hover:opacity-100" />
+                            <span className="grid size-8 place-items-center rounded-full bg-white/90 text-[#14110c] opacity-0 transition group-hover:opacity-100">
+                              <Play className="ml-0.5 size-3.5 fill-current" />
+                            </span>
                           )}
                         </span>
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="mono block text-[0.52rem] uppercase tracking-[0.14em] text-mist/45">
+                        <span className="mono block text-[0.66rem] uppercase tracking-[0.12em] text-mist/60">
                           Episode {String(episode.number).padStart(2, "0")}
                         </span>
-                        <span className="mt-0.5 line-clamp-2 text-xs font-medium leading-5 text-[#f0e9db]/90">
+                        <span className="mt-1 line-clamp-2 text-[0.82rem] font-medium leading-5 text-[#f0e9db]/95">
                           {episode.title}
                         </span>
                         {episode.durationSeconds && (
-                          <span className="mono mt-1 flex items-center gap-1 text-[0.52rem] text-mist/40">
-                            <Clock3 className="size-2.5" />
+                          <span className="mono mt-1.5 flex items-center gap-1.5 text-[0.66rem] text-mist/60">
+                            <Clock3 className="size-3" />
                             {formatRuntime(Math.round(episode.durationSeconds / 60))}
                           </span>
                         )}
@@ -533,24 +558,24 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
               </div>
             </div>
           ) : (
-            <div className="rounded-xl border border-white/[0.08] bg-[#0e0c09] p-5">
+            <div className="glass-card glass-sheen p-5">
               <p className="eyebrow">The screening</p>
-              <dl className="mt-4 space-y-3 text-xs">
+              <dl className="mt-4 space-y-3.5 text-[0.82rem]">
                 <div className="flex items-center justify-between gap-3">
-                  <dt className="text-mist/55">Provider</dt>
+                  <dt className="text-mist/70">Provider</dt>
                   <dd className="text-[#f0e9db]">{media.provider.name}</dd>
                 </div>
                 <div className="flex items-center justify-between gap-3">
-                  <dt className="text-mist/55">Sources</dt>
+                  <dt className="text-mist/70">Sources</dt>
                   <dd className="mono text-[#f0e9db]">{data.sources.length}</dd>
                 </div>
                 <div className="flex items-center justify-between gap-3">
-                  <dt className="text-mist/55">Subtitles</dt>
+                  <dt className="text-mist/70">Subtitles</dt>
                   <dd className="mono text-[#f0e9db]">{data.subtitles.length}</dd>
                 </div>
                 {formatRuntime(media.runtimeMinutes) && (
                   <div className="flex items-center justify-between gap-3">
-                    <dt className="text-mist/55">Runtime</dt>
+                    <dt className="text-mist/70">Runtime</dt>
                     <dd className="mono text-[#f0e9db]">{formatRuntime(media.runtimeMinutes)}</dd>
                   </div>
                 )}
@@ -559,7 +584,7 @@ export function WatchClient({ mediaKey }: { mediaKey: string }) {
                 type="button"
                 onClick={() => void toggleFavorite()}
                 disabled={favoriteBusy}
-                className="btn-glass mt-5 h-10 w-full text-xs"
+                className="btn-glass mt-5 h-11 w-full text-[0.82rem]"
               >
                 <Heart className={cn("size-3.5", favorite && "fill-current text-accent")} />
                 {favorite ? "Remove from favourites" : "Add to favourites"}

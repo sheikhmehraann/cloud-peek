@@ -65,7 +65,7 @@ export function Poster({
           <span className="display text-3xl text-white/55">
             {initialsFor(title) || "CP"}
           </span>
-          <span className="line-clamp-2 text-[0.62rem] leading-4 text-white/30">{title}</span>
+          <span className="line-clamp-2 text-[0.68rem] leading-4 text-white/60">{title}</span>
         </div>
       )}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent opacity-80" />

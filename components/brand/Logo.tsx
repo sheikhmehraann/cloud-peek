@@ -27,7 +27,7 @@ export function Logo({
           <span className="display text-[1.35rem] leading-none text-[#f6f0e3]">
             Cloud <span className="italic text-accent">Peek</span>
           </span>
-          <span className="mono mt-1 text-[0.52rem] uppercase tracking-[0.28em] text-mist/55">
+          <span className="mono mt-1 text-[0.64rem] uppercase tracking-[0.28em] text-mist/55">
             browser cinema
           </span>
         </span>
