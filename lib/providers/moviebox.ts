@@ -2,12 +2,18 @@ import "server-only";
 import { TtlCache } from "@/lib/cache";
 import { stableId } from "@/lib/media/id";
 import { signMediaToken } from "@/lib/media/tokens";
+import { PARALLEL_RANGE_FEATURE } from "@/lib/media/range-plan";
 import type { StreamSource, SubtitleSource } from "@/lib/providers/types";
 import {
   detectMovieBoxLanguages,
   queryTitle,
   rankMovieBoxCandidates,
 } from "@/lib/providers/moviebox-match";
+import {
+  parseMovieBoxAudioVariants,
+  type MovieBoxAudioVariant,
+} from "@/lib/providers/moviebox-dubs";
+import { normalizeLanguageTag } from "@/lib/playback/preferences";
 
 /**
  * MovieBox (aoneroom) stream resolver.
@@ -37,7 +43,7 @@ const MAX_CANDIDATES = 4;
 const MAX_RESOLVE_MS = 18_000;
 
 const searchCache = new TtlCache<string, MovieBoxSubject[]>(20 * 60 * 1000, 250);
-const detailCache = new TtlCache<string, MovieBoxSeason[]>(20 * 60 * 1000, 250);
+const detailCache = new TtlCache<string, MovieBoxDetail>(20 * 60 * 1000, 250);
 const playbackCache = new TtlCache<string, MovieBoxPlayback>(8 * 60 * 1000, 250);
 const inflight = new Map<string, Promise<MovieBoxPlayback | null>>();
 
@@ -70,6 +76,11 @@ interface MovieBoxSubject {
 interface MovieBoxSeason {
   se: number;
   maxEp: number;
+}
+
+interface MovieBoxDetail {
+  seasons: MovieBoxSeason[];
+  dubs: unknown[];
 }
 
 interface MovieBoxStream {
@@ -249,7 +260,7 @@ async function candidateSubjects(params: {
   return [];
 }
 
-async function detailSeasons(detailPath: string): Promise<MovieBoxSeason[]> {
+async function detailInfo(detailPath: string): Promise<MovieBoxDetail> {
   const cached = detailCache.get(detailPath);
   if (cached) return cached;
   const response = await apiRequest<{
@@ -260,6 +271,8 @@ async function detailSeasons(detailPath: string): Promise<MovieBoxSeason[]> {
         resolutions?: Array<{ epNum?: number }>;
       }>;
     };
+    subject?: { dubs?: unknown };
+    dubs?: unknown;
   }>(`/detail?detailPath=${encodeURIComponent(detailPath)}`, { timeoutMs: 10_000 });
   const rawSeasons = response.data?.resource?.seasons;
   const seasons: MovieBoxSeason[] = [];
@@ -274,8 +287,13 @@ async function detailSeasons(detailPath: string): Promise<MovieBoxSeason[]> {
       seasons.push({ se, maxEp });
     }
   }
-  detailCache.set(detailPath, seasons);
-  return seasons;
+  const rawDubs = response.data?.subject?.dubs ?? response.data?.dubs;
+  const detail: MovieBoxDetail = {
+    seasons,
+    dubs: Array.isArray(rawDubs) ? rawDubs : [],
+  };
+  detailCache.set(detailPath, detail);
+  return detail;
 }
 
 async function getPlayerDomain(): Promise<string> {
@@ -357,9 +375,15 @@ function formatSize(raw: string | number | undefined): string | null {
 }
 
 function qualityLabel(raw: string | number | undefined): string {
+  // The API sometimes returns a comma-separated ladder ("480,720,1080");
+  // the release is best described by its highest resolution.
+  const tokens = String(raw ?? "")
+    .split(/[,/|\s]+/)
+    .map((part) => Number(part.trim()))
+    .filter((part) => Number.isFinite(part) && part > 0);
   const value = String(raw ?? "").trim().toLowerCase();
-  const numeric = Number(value);
-  if (Number.isFinite(numeric) && numeric > 0) {
+  if (tokens.length > 0) {
+    const numeric = Math.max(...tokens);
     if (numeric >= 2000) return "2160p";
     if (numeric >= 1400) return "1440p";
     return `${Math.round(numeric)}p`;
@@ -417,15 +441,30 @@ async function fetchCaptions(params: {
   }
 }
 
+function neutralTitle(title: string): string {
+  const cleaned = title
+    .replace(/\[[^\]]*\]|\([^)]*\)/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned || title;
+}
+
 function buildSources(
   subject: MovieBoxSubject,
   streams: MovieBoxStream[],
   referer: string,
-  languages: string | undefined,
+  audio: {
+    subjectId: string;
+    label?: string;
+    language?: string | null;
+  },
 ): StreamSource[] {
   const headers = { referer, "user-agent": BROWSER_UA };
   const sources: StreamSource[] = [];
   const seenUrls = new Set<string>();
+  const languages =
+    audio.language ?? detectMovieBoxLanguages(subject.title, subject.corner);
+  const title = audio.language ? neutralTitle(subject.title) : subject.title;
   for (const stream of streams) {
     const upstream = stream.url?.trim();
     if (!upstream || seenUrls.has(upstream)) continue;
@@ -441,19 +480,20 @@ function buildSources(
       STREAM_TTL_SECONDS,
       [],
       headers,
+      type === "mp4" ? [PARALLEL_RANGE_FEATURE] : [],
     );
+    const format = (stream.format || type).toUpperCase();
+    const audioLabel = audio.label && audio.label !== "Original audio" ? audio.label : null;
     sources.push({
-      id: stableId(["moviebox", subject.subjectId, stream.id ?? upstream]),
+      id: stableId(["moviebox", audio.subjectId, stream.id ?? upstream]),
       url: `/api/stream?token=${encodeURIComponent(token)}`,
       quality,
-      label: `MovieBox · ${quality} · ${(stream.format || type).toUpperCase()}`,
+      label: [`MovieBox`, quality, audioLabel, format].filter(Boolean).join(" · "),
       type,
       kind: "http",
-      note: [`MovieBox${languages ? ` · ${languages}` : ""}`, codec, size]
-        .filter(Boolean)
-        .join(" · "),
+      note: [`MovieBox`, audioLabel, codec, size].filter(Boolean).join(" · "),
       ...(languages ? { languages } : {}),
-      streamTitle: subject.title,
+      streamTitle: title,
     });
   }
   return sources;
@@ -472,87 +512,155 @@ async function resolvePlayback(params: {
   const candidates = await candidateSubjects(params);
   if (candidates.length === 0) return null;
 
-  for (const subject of candidates) {
-    if (Date.now() >= deadline) break;
-    try {
-      let se = 0;
-      let ep = 0;
-      if (params.type === "series") {
-        let seasons: MovieBoxSeason[] = [];
-        try {
-          seasons = await detailSeasons(subject.detailPath);
-        } catch {
-          seasons = [];
-        }
-        if (seasons.length > 0) {
-          const match = seasons.find(
-            (entry) => entry.se === season && (entry.maxEp === 0 || entry.maxEp >= episode),
-          );
-          if (!match) continue;
-          se = season;
-          ep = episode;
-        } else {
-          se = season;
-          ep = episode;
-        }
-      }
-
-      const played = await playSubject({
-        subjectId: subject.subjectId,
-        detailPath: subject.detailPath,
-        se,
-        ep,
-        kind: params.type,
+  // Ranked candidates can be separate uploads of the same title with different
+  // qualities (e.g. a single 1080p file vs a 480/720/1080 ladder). Query the
+  // plausible matches together, within the shared deadline, and merge every
+  // distinct stream instead of stopping at the first upload.
+  const variants = await Promise.all(
+    candidates.map(async (subject) => {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) return null;
+      const resolver = resolveSubjectVariant(subject, params, season, episode);
+      const timer = new Promise<null>((resolve) => {
+        const handle = setTimeout(() => resolve(null), remaining);
+        handle.unref?.();
       });
-      if (!played) {
-        // Series listings sometimes shift the episode counter by one season;
-        // retry the requested episode on the first listed season before giving up.
-        if (params.type === "series" && se !== 0 && Date.now() < deadline) {
-          let alternate: MovieBoxSeason | undefined;
-          try {
-            alternate = (await detailSeasons(subject.detailPath)).find((entry) => entry.se !== se);
-          } catch {
-            alternate = undefined;
-          }
-          if (alternate) {
-            const retried = await playSubject({
-              subjectId: subject.subjectId,
-              detailPath: subject.detailPath,
-              se: alternate.se,
-              ep,
-              kind: params.type,
-            });
-            if (retried) {
-              const languages = detectMovieBoxLanguages(subject.title, subject.corner);
-              const sources = buildSources(subject, retried.streams, retried.referer, languages);
-              if (sources.length > 0) {
-                const subtitles = await fetchCaptions({
-                  subjectId: subject.subjectId,
-                  detailPath: subject.detailPath,
-                  stream: retried.streams[0],
-                });
-                return { sources, subtitles, subjectId: subject.subjectId, title: subject.title, languages };
-              }
-            }
-          }
-        }
-        continue;
+      try {
+        return await Promise.race([resolver, timer]);
+      } catch {
+        return null;
       }
+    }),
+  );
+  const resolved = variants
+    .flat()
+    .filter((entry): entry is ResolvedVariant => entry !== null);
+  if (resolved.length === 0) return null;
 
-      const languages = detectMovieBoxLanguages(subject.title, subject.corner);
-      const sources = buildSources(subject, played.streams, played.referer, languages);
-      if (sources.length === 0) continue;
-      const subtitles = await fetchCaptions({
-        subjectId: subject.subjectId,
-        detailPath: subject.detailPath,
-        stream: played.streams[0],
-      });
-      return { sources, subtitles, subjectId: subject.subjectId, title: subject.title, languages };
-    } catch {
-      // Try the next search candidate.
+  const sources: StreamSource[] = [];
+  const seenSourceIds = new Set<string>();
+  for (const variant of resolved) {
+    for (const source of buildSources(variant.subject, variant.streams, variant.referer, {
+      subjectId: variant.audioSubjectId,
+      label: variant.audioLabel,
+      language: variant.audioLanguage,
+    })) {
+      if (seenSourceIds.has(source.id)) continue;
+      seenSourceIds.add(source.id);
+      sources.push(source);
     }
   }
-  return null;
+  if (sources.length === 0) return null;
+
+  const primary = resolved[0];
+  let subtitles: SubtitleSource[] = [];
+  for (const variant of resolved) {
+    subtitles = await fetchCaptions({
+      subjectId: variant.audioSubjectId,
+      detailPath: variant.audioDetailPath,
+      stream: variant.streams[0],
+    });
+    if (subtitles.length > 0) break;
+    if (Date.now() >= deadline) break;
+  }
+
+  return {
+    sources,
+    subtitles,
+    subjectId: primary.subject.subjectId,
+    title: primary.subject.title,
+    languages: detectMovieBoxLanguages(primary.subject.title, primary.subject.corner),
+  };
+}
+
+interface ResolvedVariant {
+  subject: MovieBoxSubject;
+  streams: MovieBoxStream[];
+  referer: string;
+  /** MovieBox subject the stream was fetched from (differs per audio dub). */
+  audioSubjectId: string;
+  audioDetailPath: string;
+  audioLabel?: string;
+  audioLanguage?: string | null;
+}
+
+async function resolveSubjectVariant(
+  subject: MovieBoxSubject,
+  params: { type: "movie" | "series" },
+  season: number,
+  episode: number,
+): Promise<ResolvedVariant[]> {
+  let detail: MovieBoxDetail = { seasons: [], dubs: [] };
+  try {
+    detail = await detailInfo(subject.detailPath);
+  } catch {
+    detail = { seasons: [], dubs: [] };
+  }
+
+  let se = 0;
+  let ep = 0;
+  if (params.type === "series") {
+    if (detail.seasons.length > 0) {
+      const match = detail.seasons.find(
+        (entry) => entry.se === season && (entry.maxEp === 0 || entry.maxEp >= episode),
+      );
+      if (!match) return [];
+      se = season;
+      ep = episode;
+    } else {
+      se = season;
+      ep = episode;
+    }
+  }
+
+  // The H5 product exposes each audio dub as its own subject; the "main"
+  // subject does not stream every language on its own. Expand the detail's
+  // dubs so the viewer gets every audio track and resolution that exists.
+  const hintedHindi = /\bhindi\b/i.test(`${subject.title} ${subject.corner ?? ""}`);
+  const audioVariants = parseMovieBoxAudioVariants(detail.dubs, {
+    subjectId: subject.subjectId,
+    detailPath: subject.detailPath,
+    language: hintedHindi ? "hi" : null,
+  });
+
+  const playOne = async (audio: MovieBoxAudioVariant): Promise<ResolvedVariant | null> => {
+    let played = await playSubject({
+      subjectId: audio.subjectId,
+      detailPath: audio.detailPath,
+      se,
+      ep,
+      kind: params.type,
+    });
+    if (!played && params.type === "series" && se !== 0) {
+      // Series listings sometimes shift the episode counter by one season;
+      // retry the requested episode on the other listed season before giving up.
+      const alternate = detail.seasons.find((entry) => entry.se !== se);
+      if (alternate) {
+        played = await playSubject({
+          subjectId: audio.subjectId,
+          detailPath: audio.detailPath,
+          se: alternate.se,
+          ep,
+          kind: params.type,
+        });
+      }
+    }
+    if (!played || played.streams.length === 0) return null;
+    return {
+      subject,
+      streams: played.streams,
+      referer: played.referer,
+      audioSubjectId: audio.subjectId,
+      audioDetailPath: audio.detailPath,
+      audioLabel: audio.label,
+      audioLanguage: audio.language,
+    };
+  };
+
+  const results = await Promise.all(
+    audioVariants.map((audio) => playOne(audio).catch(() => null)),
+  );
+  return results.filter((entry): entry is ResolvedVariant => entry !== null);
 }
 
 /**

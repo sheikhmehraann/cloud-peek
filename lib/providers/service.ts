@@ -446,8 +446,10 @@ export async function getPlayback(
   const ordering = await rankStreamsByHealth(streams.sources);
   const sources: SignedStream[] = ordering.sources
     // The player only needs enough releases to fail over through; keeping the
-    // dead tail of a 300-result Torrentio page makes the menu useless.
-    .slice(0, 32)
+    // dead tail of a 300-result Torrentio page makes the menu useless. Direct
+    // resolvers now contribute several audio languages and quality rungs, so
+    // leave enough headroom for them before the torrent tail is cut off.
+    .slice(0, 64)
     .map((source): SignedStream | null => {
       const kind = source.kind === "torrent" ? "torrent" : "http";
       const availability = ordering.availability.get(source.id) ?? "unproven";

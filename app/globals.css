@@ -671,6 +671,24 @@ input[type="search"]::-webkit-search-decoration {
   }
 }
 
+/* Live backdrop blur over a playing <video> thrashes the compositor and can
+   flicker/tear while the frame advances. The player keeps the same dark glass
+   look with a crisp pre-composited surface instead. */
+.video-shell .glass,
+.video-shell .glass-soft,
+.video-shell .glass-strong,
+.video-shell .glass-card {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background:
+    linear-gradient(180deg, rgba(255, 244, 225, 0.08), rgba(255, 244, 225, 0.015) 44%, rgba(255, 244, 225, 0)),
+    rgba(12, 10, 8, 0.93);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 244, 225, 0.17),
+    inset 0 -1px 0 0 rgba(255, 244, 225, 0.04),
+    0 24px 64px -28px rgba(0, 0, 0, 0.96);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

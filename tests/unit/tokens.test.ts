@@ -77,4 +77,20 @@ describe("media tokens", () => {
     expect(verifyMediaToken("a.b").ok).toBe(false);
     expect(verifyMediaToken("not-a-token").ok).toBe(false);
   });
+
+  it("carries only allowlisted proxy features", () => {
+    const token = signMediaToken(url, "moviebox", "stream", 3600, [], {}, ["parallel", "bogus"]);
+    const result = verifyMediaToken(token, "stream");
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.payload.f).toEqual(["parallel"]);
+  });
+
+  it("rejects tampered proxy features", () => {
+    const token = signMediaToken(url, "moviebox", "stream");
+    const [payload, signature] = token.split(".");
+    const decoded = JSON.parse(Buffer.from(payload, "base64url").toString());
+    decoded.f = ["parallel"];
+    const forged = `${Buffer.from(JSON.stringify(decoded)).toString("base64url")}.${signature}`;
+    expect(verifyMediaToken(forged, "stream").ok).toBe(false);
+  });
 });

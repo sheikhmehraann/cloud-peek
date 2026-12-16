@@ -411,10 +411,13 @@ export function SettingsClient() {
               >
                 {PLAYBACK_QUALITY_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
-                    {option.label} · {option.note}
+                    {option.label}
                   </option>
                 ))}
               </select>
+              <span className="mt-1.5 block text-[0.66rem] leading-4 text-mist/70">
+                {PLAYBACK_QUALITY_OPTIONS.find((option) => option.value === playback.quality)?.note}
+              </span>
             </label>
           </div>
           <p className="mt-3 text-[0.68rem] leading-5 text-mist/85">

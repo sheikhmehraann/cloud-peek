@@ -3,6 +3,12 @@ import { signMediaToken, verifyMediaToken, proxiedUrl } from "@/lib/media/tokens
 import { safeFetch, UnsafeUrlError } from "@/lib/net/ssrf";
 import { readBytesLimited, readTextLimited } from "@/lib/net/read";
 import { isHlsPlaylist, rewriteHlsPlaylist } from "@/lib/media/hls";
+import { createParallelRangeStream } from "@/lib/media/parallel-range";
+import {
+  PARALLEL_RANGE_FEATURE,
+  parseContentRange,
+  planRangeChunks,
+} from "@/lib/media/range-plan";
 import { decodeSubtitleBytes, toWebVtt } from "@/lib/media/subtitles";
 
 const PLAYLIST_MAX_BYTES = 8 * 1024 * 1024;
@@ -158,6 +164,39 @@ export async function handleStreamProxy(request: Request, token: string): Promis
     } catch {
       await upstream.body?.cancel();
       return upstreamError(502);
+    }
+  }
+
+  // Slow progressive-MP4 CDNs choke a single TCP connection, which makes the
+  // player run dry and stutter. When the provider opted in, keep this live
+  // connection as the first slice and assemble the following slices from
+  // parallel Range requests, in order, behind one normal HTTP response.
+  const parallel =
+    tokenPayload.f?.includes(PARALLEL_RANGE_FEATURE) &&
+    request.method === "GET" &&
+    upstream.status === 206 &&
+    upstream.body;
+  if (parallel) {
+    const contentRange = parseContentRange(upstream.headers.get("content-range"));
+    const chunks = contentRange
+      ? planRangeChunks(contentRange.start, contentRange.end)
+      : [];
+    if (contentRange && chunks.length > 4 && upstream.body) {
+      const stream = createParallelRangeStream({
+        firstBody: upstream.body,
+        url: finalUrl,
+        headers: {
+          "user-agent": upstreamHeaders["user-agent"],
+          accept: upstreamHeaders.accept,
+          ...(tokenPayload.x ?? {}),
+        },
+        allowlist: allowedHosts,
+        contentRange,
+        signal: request.signal,
+      });
+      const headers = mediaHeaders(upstream);
+      headers.set("content-length", String(contentRange.end - contentRange.start + 1));
+      return new Response(stream, { status: 206, headers });
     }
   }
 

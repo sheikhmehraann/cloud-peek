@@ -1,6 +1,7 @@
 import { Buffer } from "node:buffer";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { getSessionSecret } from "@/lib/config";
+import { PARALLEL_RANGE_FEATURE } from "@/lib/media/range-plan";
 
 export type ProxyKind = "stream" | "subtitle";
 
@@ -13,11 +14,14 @@ export interface MediaTokenPayload {
   h?: string[];
   /** Upstream request headers (CDN cookies) the proxy must replay. */
   x?: Record<string, string>;
+  /** Opt-in proxy behaviours (e.g. parallel byte ranges for slow CDNs). */
+  f?: string[];
 }
 
 // Only headers an upstream CDN actually needs are carriable; anything else
 // (authorization, host, forwarded-*) could be turned into a proxy primitive.
 const TOKEN_HEADERS = new Set(["cookie", "user-agent", "referer", "origin"]);
+const TOKEN_FEATURES = new Set([PARALLEL_RANGE_FEATURE]);
 
 function normaliseHeaders(input: Record<string, string> = {}): Record<string, string> {
   const entries = Object.entries(input)
@@ -50,9 +54,11 @@ export function signMediaToken(
   ttlSeconds = 4 * 60 * 60,
   allowedHosts: string[] = [],
   upstreamHeaders: Record<string, string> = {},
+  features: string[] = [],
 ): string {
   if (!url || !providerId) throw new Error("URL and provider are required");
   const headers = normaliseHeaders(upstreamHeaders);
+  const enabledFeatures = Array.from(new Set(features.filter((feature) => TOKEN_FEATURES.has(feature))));
   const payload: MediaTokenPayload = {
     v: 1,
     u: url,
@@ -61,6 +67,7 @@ export function signMediaToken(
     exp: Math.floor(Date.now() / 1000) + ttlSeconds,
     ...(allowedHosts.length > 0 ? { h: allowedHosts.slice(0, 20) } : {}),
     ...(Object.keys(headers).length > 0 ? { x: headers } : {}),
+    ...(enabledFeatures.length > 0 ? { f: enabledFeatures } : {}),
   };
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
   return `${encoded}.${signParts(encoded)}`;
@@ -151,6 +158,18 @@ export function verifyMediaToken(token: string, expectedKind?: ProxyKind): Verif
     headers = Object.fromEntries(entries);
   }
 
+  let features: string[] | undefined;
+  if (payload.f !== undefined) {
+    if (
+      !Array.isArray(payload.f) ||
+      payload.f.length > 4 ||
+      payload.f.some((entry) => typeof entry !== "string" || !TOKEN_FEATURES.has(entry))
+    ) {
+      return { ok: false, reason: "Invalid token features" };
+    }
+    features = Array.from(new Set(payload.f));
+  }
+
   return {
     ok: true,
     payload: {
@@ -161,6 +180,7 @@ export function verifyMediaToken(token: string, expectedKind?: ProxyKind): Verif
       exp: payload.exp,
       ...(hosts ? { h: hosts } : {}),
       ...(headers ? { x: headers } : {}),
+      ...(features && features.length > 0 ? { f: features } : {}),
     },
   };
 }

@@ -529,11 +529,17 @@ export function VideoPlayer({
             enableWorker: true,
             lowLatencyMode: false,
             backBufferLength: 30,
-            maxBufferLength: 40,
-            maxMaxBufferLength: 90,
-            maxBufferSize: 120 * 1000 * 1000,
+            maxBufferLength: 60,
+            maxMaxBufferLength: 120,
+            maxBufferSize: 180 * 1000 * 1000,
             maxBufferHole: 0.5,
             startFragPrefetch: true,
+            // Fewer, larger fragment requests keep slow CDN edges from
+            // starving the buffer while still allowing quick recovery.
+            fragLoadingMaxRetry: 6,
+            fragLoadingRetryDelay: 600,
+            manifestLoadingMaxRetry: 3,
+            levelLoadingMaxRetry: 4,
           });
           hlsRef.current = hls;
           hls.on(Hls.Events.MANIFEST_PARSED, () => {
@@ -1121,7 +1127,7 @@ export function VideoPlayer({
       {waiting && !error && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black/15">
           <div className="flex flex-col items-center gap-4">
-            <span className="grid size-14 place-items-center rounded-full border border-white/15 bg-black/55 shadow-[0_0_40px_-10px_rgba(233,180,76,0.5)] backdrop-blur-md">
+            <span className="grid size-14 place-items-center rounded-full border border-white/15 bg-black/65 shadow-[0_0_40px_-10px_rgba(233,180,76,0.5)]">
               <LoaderCircle className="size-6 spinner text-accent" />
             </span>
             {activeSource?.kind === "torrent" && (
