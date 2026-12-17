@@ -3,6 +3,7 @@ import { signMediaToken, verifyMediaToken, proxiedUrl } from "@/lib/media/tokens
 import { safeFetch, UnsafeUrlError } from "@/lib/net/ssrf";
 import { readBytesLimited, readTextLimited } from "@/lib/net/read";
 import { isHlsPlaylist, rewriteHlsPlaylist } from "@/lib/media/hls";
+import { applySegmentTemplate, isDashManifest, rewriteMpd } from "@/lib/media/dash";
 import { createParallelRangeStream } from "@/lib/media/parallel-range";
 import {
   PARALLEL_RANGE_FEATURE,
@@ -22,6 +23,13 @@ const CORS_HEADERS = {
 function forbidden(reason: string): Response {
   return new Response(JSON.stringify({ error: reason }), {
     status: 403,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
+}
+
+function badRequest(reason: string): Response {
+  return new Response(JSON.stringify({ error: reason }), {
+    status: 400,
     headers: { "content-type": "application/json", "cache-control": "no-store" },
   });
 }
@@ -98,6 +106,18 @@ export async function handleStreamProxy(request: Request, token: string): Promis
     return new Response("Method not allowed", { status: 405 });
   }
 
+  const params = new URL(request.url).searchParams;
+  let upstreamUrl = tokenPayload.u;
+  if (params.has("rep")) {
+    const resolved = applySegmentTemplate(
+      upstreamUrl,
+      params.get("rep") ?? "",
+      params.get("n"),
+    );
+    if (!resolved) return badRequest("Invalid DASH segment request");
+    upstreamUrl = resolved;
+  }
+
   // Signed upstream headers (Referer/Cookie) replay what a browser player
   // would send; CDNs such as MovieBox reject requests without them.
   const upstreamHeaders: Record<string, string> = {
@@ -108,10 +128,25 @@ export async function handleStreamProxy(request: Request, token: string): Promis
   const range = request.headers.get("range");
   if (isAllowedRange(range)) upstreamHeaders.range = range;
 
+  const signMediaUrl = (url: string): string => {
+    if (!tokenPayload.x) {
+      return proxiedUrl(url, tokenPayload.p, "stream", allowedHosts);
+    }
+    const token = signMediaToken(
+      url,
+      tokenPayload.p,
+      "stream",
+      4 * 60 * 60,
+      allowedHosts,
+      tokenPayload.x,
+    );
+    return `/api/stream?token=${encodeURIComponent(token)}`;
+  };
+
   let upstream: Response;
   try {
     upstream = await fetchUpstream(
-      tokenPayload.u,
+      upstreamUrl,
       {
         method: request.method,
         headers: upstreamHeaders,
@@ -132,26 +167,32 @@ export async function handleStreamProxy(request: Request, token: string): Promis
   }
 
   const contentType = upstream.headers.get("content-type");
-  const finalUrl = upstream.url || tokenPayload.u;
+  const finalUrl = upstream.url || upstreamUrl;
+
+  if (isDashManifest(contentType, finalUrl)) {
+    try {
+      const mpd = await readTextLimited(upstream, PLAYLIST_MAX_BYTES);
+      const rewritten = rewriteMpd(mpd, finalUrl, signMediaUrl);
+      if (!rewritten) return upstreamError(502);
+      return new Response(rewritten, {
+        status: 200,
+        headers: {
+          ...CORS_HEADERS,
+          "content-type": "application/dash+xml; charset=utf-8",
+          "cache-control": "no-store",
+        },
+      });
+    } catch {
+      await upstream.body?.cancel().catch(() => undefined);
+      return upstreamError(502);
+    }
+  }
 
   if (isHlsPlaylist(contentType, finalUrl)) {
     try {
       const playlist = await readTextLimited(upstream, PLAYLIST_MAX_BYTES);
       const rewritten = rewriteHlsPlaylist(playlist, finalUrl, {
-        proxyUrl: (url) => {
-          if (tokenPayload.x) {
-            const token = signMediaToken(
-              url,
-              tokenPayload.p,
-              "stream",
-              4 * 60 * 60,
-              allowedHosts,
-              tokenPayload.x,
-            );
-            return `/api/stream?token=${encodeURIComponent(token)}`;
-          }
-          return proxiedUrl(url, tokenPayload.p, "stream", allowedHosts);
-        },
+        proxyUrl: signMediaUrl,
       });
       return new Response(rewritten, {
         status: 200,

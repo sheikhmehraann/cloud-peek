@@ -20,7 +20,7 @@ export interface MediaTokenPayload {
 
 // Only headers an upstream CDN actually needs are carriable; anything else
 // (authorization, host, forwarded-*) could be turned into a proxy primitive.
-const TOKEN_HEADERS = new Set(["cookie", "user-agent", "referer", "origin"]);
+const TOKEN_HEADERS = new Set(["cookie", "user-agent", "referer", "origin", "x-mb-token"]);
 const TOKEN_FEATURES = new Set([PARALLEL_RANGE_FEATURE]);
 
 function normaliseHeaders(input: Record<string, string> = {}): Record<string, string> {

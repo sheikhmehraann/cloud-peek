@@ -162,7 +162,7 @@ export function SearchClient() {
         </h1>
         <p className="mt-3 text-[0.95rem] leading-7 text-muted">
           Search every movie and series on IMDb through your installed addons, plus Internet
-          Archive, Wikimedia, NASA, TED and any repository you add.
+          Archive, Wikimedia, PeerTube, NASA, TED and any repository you add.
         </p>
       </div>
 

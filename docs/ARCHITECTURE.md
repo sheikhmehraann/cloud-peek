@@ -111,9 +111,10 @@ Saved progress for the exact profile/media/season/episode is included in the pla
 - HLS playlist rewriting: segment URIs, variant playlists, `EXT-X-KEY`, `EXT-X-MAP`,
   `EXT-X-MEDIA` and `EXT-X-I-FRAME-STREAM-INF` are rewritten through the proxy; `data:` URIs are
   left alone.
-- DASH manifest rewriting in `/api/vidlink`: `SegmentTemplate` init and media templates are signed
-  into same-origin URLs, `$RepresentationID$`/`$Number` are substituted per segment request and the
-  CDN cookie travels inside the signed token, never in the query string.
+- DASH manifest rewriting in `/api/stream` and `/api/vidlink`: `SegmentTemplate` init and media
+  templates are signed into same-origin URLs, `$RepresentationID$`/`$Number` are substituted per
+  segment request and any CDN headers (cookies, `X-MB-Token`, referer) travel inside the signed
+  token, never in the query string. Direct addon DASH releases reuse the same `/api/stream` proxy.
 - Vidlink segment cache (`lib/providers/vidlink-cache.ts`): manifest, init and media segments are
   held in memory (96 MB LRU, 10 min TTL). One upstream download per segment is shared by the
   prewarm and the player; a cold segment is buffered whole and answered with a real

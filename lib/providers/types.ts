@@ -75,6 +75,8 @@ export interface StreamSource {
   languages?: string;
   /** Second line from the source addon, used for the detail popover. */
   streamTitle?: string;
+  /** Upstream request headers (Origin, Referer, User-Agent) the proxy replays. */
+  headers?: Record<string, string>;
 }
 
 export interface SubtitleSource {

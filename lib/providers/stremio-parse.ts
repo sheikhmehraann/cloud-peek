@@ -35,7 +35,30 @@ export interface AddonStreamLike {
   infoHash?: string | null;
   fileIdx?: number | null;
   sources?: string[] | null;
-  behaviorHints?: { filename?: string | null } | null;
+  behaviorHints?: {
+    filename?: string | null;
+    /** Upstream headers (Referer/Cookie/User-Agent) some addons proxy through. */
+    proxyHeaders?: { request?: Record<string, string | null> | null } | null;
+  } | null;
+}
+
+function directHeaders(stream: AddonStreamLike): Record<string, string> | undefined {
+  const request = stream.behaviorHints?.proxyHeaders?.request;
+  if (!request || typeof request !== "object") return undefined;
+  const headers: Record<string, string> = {};
+  for (const [name, value] of Object.entries(request)) {
+    if (typeof value !== "string") continue;
+    const trimmed = value.trim();
+    if (!trimmed || trimmed.length > 2048) continue;
+    headers[name.toLowerCase()] = trimmed;
+  }
+  return Object.keys(headers).length > 0 ? headers : undefined;
+}
+
+function streamTypeOf(url: string): StreamSource["type"] {
+  if (/\.mpd(?:$|[?#])/i.test(url)) return "dash";
+  if (/\.m3u8(?:$|[?#])/i.test(url)) return "hls";
+  return "mp4";
 }
 
 export const ITEM_PREFIX = "mv:";
@@ -402,7 +425,12 @@ export function directSources(streams: AddonStreamLike[]): StreamSource[] {
     seen.add(url);
     const haystack = `${stream.name ?? ""} ${stream.title ?? ""}`;
     const quality = qualityOf(haystack);
-    const label = [quality, stream.name, sizeOf(stream.title ?? ""), sourceOf(stream.title ?? "")]
+    const label = [
+      quality,
+      (stream.name ?? "").replace(/\s+/g, " "),
+      sizeOf(stream.title ?? ""),
+      sourceOf(stream.title ?? ""),
+    ]
       .filter(Boolean)
       .join(" · ");
     sources.push({
@@ -411,9 +439,10 @@ export function directSources(streams: AddonStreamLike[]): StreamSource[] {
       kind: "http",
       quality,
       label: label || "Direct stream",
-      type: /\.m3u8/i.test(url) ? "hls" : "mp4",
+      type: streamTypeOf(url),
       note: stream.behaviorHints?.filename ?? undefined,
       languages: languagesOf(stream.title ?? "") || undefined,
+      headers: directHeaders(stream),
     });
   }
   return sources;

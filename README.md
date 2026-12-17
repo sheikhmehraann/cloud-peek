@@ -52,19 +52,20 @@ live GCP project — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the guarde
   direct source is considered, and failover only enters a source the server measured as ready;
   the first re-attach lands within 12 s mid-film, 20 s on start or 25 s for a cold seek, and the
   watchdog also catches streams that stop advancing without firing `waiting`.
-- **Projection-room interface** — a warm near-black canvas, marquee amber accent and ivory type,
-  Instrument Serif display headings against JetBrains Mono labels and Inter body copy, an inset
-  billboard hero, poster rails with scroll-aware arrows, a floating glass navigation bar and an
-  iOS-style bottom dock on phones. Glass is reserved for floating chrome, the player deck and
-  notices; content sits on flat surfaces. A 3.5% film-grain overlay is the only texture.
+- **Slate and lime interface** — a near-black slate canvas with a lime accent and cool off-white
+  type, Bricolage Grotesque display headings against Instrument Sans body copy and JetBrains Mono
+  labels, a billboard hero, poster rails with scroll-aware arrows, a compact top navigation bar and
+  an iOS-style bottom dock on phones. Glass is reserved for floating chrome, the player deck and
+  notices; content sits on flat surfaces.
 - **Worldwide catalogue** — `/browse` pages through every movie and series the catalogue addons
   know, with type, sort and genre filters and 50 titles per page, so the catalogue is not limited
   to the rows on the home page.
-- **Providers** — four built-in public-media libraries: Internet Archive (public-domain films,
+- **Providers** — five built-in public-media libraries: Internet Archive (public-domain films,
   silent era, sci-fi, classic TV, cartoons), Wikimedia Commons (freely licensed films and
-  animation), NASA (missions, launches and documentaries) and TED (technology, science, design,
-  global issues and business talks), plus a bundled, sandboxed `Open Movies` web plugin installed
-  on first run.
+  animation), PeerTube (federated video from Blender, Framatube, MakerTube, TILvids, Diode Zone,
+  Lone Earth and more community instances), NASA (missions, launches and documentaries) and TED
+  (technology, science, design, global issues and business talks), plus a bundled, sandboxed
+  `Open Movies` web plugin installed on first run.
 - **CloudStream-format repositories** — read `repository.json` / `plugins.json`, catalogue `.cs3`
   Android extensions and mark them incompatible instead of downloading them; install web plugins
   published through a `webUrl` pointing at a `.webplugin.json` manifest. On first run Cloud Peek
@@ -104,8 +105,8 @@ npm run start:local
 
 Open <http://localhost:3000>. With no configuration Cloud Peek creates `./.data/cloudpeek.db`, uses
 SQLite, enables the worldwide addon catalogue (Cinemeta, Torrentio, OpenSubtitles v3) plus Internet
-Archive, Wikimedia Commons, NASA and TED, and installs the bundled `Open Movies` web plugin on
-first boot, so every provider is ready without setup. The database path is pinned to the project
+Archive, Wikimedia Commons, PeerTube, NASA and TED, and installs the bundled `Open Movies` web
+plugin on first boot, so every provider is ready without setup. The database path is pinned to the project
 root even when the production server runs from `.next/standalone`. Use `npm run start:local --
 --build` to force a rebuild and `-- --port 3200` to change the port.
 
@@ -264,5 +265,6 @@ Cloud Peek is licensed under the GNU General Public License v3.0 or later
 (`GPL-3.0-or-later`). See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 Streaming metadata and media are provided by third parties under their own terms. Built-in providers
-only surface public-domain or openly licensed collections (Internet Archive, Wikimedia Commons, NASA
-and TED). Cloud Peek ships no media.
+query public collections and make their metadata available for browsing: Internet Archive, Wikimedia
+Commons, NASA and TED, plus public PeerTube instances where creators set their own licences. Cloud
+Peek ships no media.

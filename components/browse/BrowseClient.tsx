@@ -178,7 +178,9 @@ export function BrowseClient() {
           {type === "movie" ? "Movies" : "Series"}
           {genre ? ` / ${genre}` : ""} / page {page}
         </p>
-        <p className="shrink-0 text-faint">{items.length} loaded</p>
+        <p className="shrink-0 text-faint" aria-live="polite">
+          {loading && items.length === 0 ? "Loading…" : `${items.length} loaded`}
+        </p>
       </div>
 
       {error && (

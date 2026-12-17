@@ -172,6 +172,42 @@ export const SUGGESTED_ADDONS: DefaultAddon[] = [
     description:
       "New on streaming, trending and box-office catalogues plus a searchable movie and series index.",
   },
+  {
+    url: "https://hdhub.thevolecitor.qzz.io/eyJ0b3Jib3giOiJ1bnNldCIsInF1YWxpdGllcyI6IjIxNjBwLDEwODBwLDcyMHAiLCJzb3J0IjoiZGVzYyJ9/manifest.json",
+    name: "HdHub",
+    description:
+      "Hindi and Indian releases with 1080p and 720p direct downloads through PixelDrain and Cloudflare R2 mirrors.",
+  },
+  {
+    url: "https://repo-ten-dusky-76.vercel.app/manifest.json",
+    name: "MovieFox",
+    description:
+      "Movies, series and live TV with original, Hindi dub and multi-audio streams, including adaptive DASH playback.",
+  },
+  {
+    url: "https://hyper.stravo.site/local/manifest.json",
+    name: "Hyper",
+    description:
+      "Fast direct MP4 streams backed by the MovieBox CDN, with 360p to 1080p renditions.",
+  },
+  {
+    url: "https://fenixflix.fenixhub.online/manifest.json",
+    name: "FenixFlix",
+    description:
+      "Portuguese-dubbed and subtitled movies, series, novelas and anime with curated catalogues.",
+  },
+  {
+    url: "https://anime-kitsu.strem.fun/manifest.json",
+    name: "Anime Kitsu",
+    description:
+      "Anime catalogues and episode metadata from Kitsu, with community subtitle tracks.",
+  },
+  {
+    url: "https://addon.notorrent2.workers.dev/manifest.json",
+    name: "NoTorrent",
+    description:
+      "Large on-demand catalogue of movies and series with direct HTTP links in English, Spanish and Portuguese.",
+  },
 ];
 
 /** Convert a parsed manifest back to the database JSON representation. */

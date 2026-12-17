@@ -508,7 +508,13 @@ export async function getPlayback(
       if (!assertAllowedUrl(source.url, provider, "stream")) return null;
       return {
         id: source.id,
-        url: proxiedUrl(source.url, provider.manifest.id, "stream", provider.allowedMediaHosts),
+        url: proxiedUrl(
+          source.url,
+          provider.manifest.id,
+          "stream",
+          provider.allowedMediaHosts,
+          source.headers,
+        ),
         quality: source.quality,
         label: source.label,
         type: source.type,

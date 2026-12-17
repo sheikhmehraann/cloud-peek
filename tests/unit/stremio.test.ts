@@ -228,15 +228,34 @@ describe("Stremio stream classification", () => {
     expect(sources).toHaveLength(1);
   });
 
-  it("keeps direct HTTP and HLS streams", () => {
+  it("keeps direct HTTP, HLS and DASH streams with their upstream headers", () => {
     const sources = directSources([
       { name: "1080p", url: "https://cdn.example.com/movie.mp4" },
       { name: "Auto", url: "https://cdn.example.com/live/index.m3u8" },
+      {
+        name: "Sflix • Hindi dub [DASH]\n1080p/720p/480p Auto",
+        title: "DASH • 1080p/720p/480p Auto",
+        url: "https://cdn.example.com/dash/index_web.mpd",
+        behaviorHints: {
+          proxyHeaders: {
+            request: { Referer: "https://mzfi.me/", "X-MB-Token": "Edge-Cache-Cookie=x" },
+          },
+        },
+      },
       { name: "Broken", url: "ftp://example.com/movie.mp4" },
     ]);
-    expect(sources).toHaveLength(2);
+    expect(sources).toHaveLength(3);
     expect(sources[0].kind).toBe("http");
+    expect(sources[0].type).toBe("mp4");
     expect(sources[1].type).toBe("hls");
+    expect(sources[2].type).toBe("dash");
+    expect(sources[2].quality).toBe("1080p");
+    expect(sources[2].label).toContain("Hindi dub");
+    expect(sources[2].label).not.toContain("\n");
+    expect(sources[2].headers).toEqual({
+      referer: "https://mzfi.me/",
+      "x-mb-token": "Edge-Cache-Cookie=x",
+    });
   });
 
   it("labels quality and languages", () => {

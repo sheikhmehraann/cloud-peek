@@ -22,10 +22,12 @@ Coverage targets the security- and correctness-critical modules that do not need
 | `tests/unit/plugins.test.ts` | CloudStream `.cs3` classification, web manifest validation, repository URL normalisation |
 | `tests/unit/media-id.test.ts` | URL-safe media key round-trips, malformed keys, stable ids |
 | `tests/unit/providers-public.test.ts` | Wikimedia Commons title cleanup, NASA asset labelling and TED summary mapping; HTTPS upgrades, preview filtering and unique ids |
-| `tests/unit/stremio.test.ts` | Addon manifest validation, torrent candidate parsing, release scoring, episode mapping |
+| `tests/unit/peertube.test.ts` | PeerTube item ids, file/HLS ordering, captions and stream data |
+| `tests/unit/stremio.test.ts` | Addon manifest validation, torrent candidate parsing, release scoring, episode mapping, DASH/HLS direct sources and upstream proxy headers |
 | `tests/unit/search-rank.test.ts` | Relevance ranking, duplicate collapsing and provider tie-breaks |
 | `tests/unit/mp4.test.ts` | MP4 `moov` atom detection, fast-start and non-fast-start layouts |
 | `tests/unit/vidlink.test.ts` | DASH `SegmentTemplate` substitution, manifest rewriting, placeholder rejection, CDN host matching, HLS playlist/segment rewriting, master-playlist media listing, DASH/HLS language and height parsing |
+| `tests/unit/dash.test.ts` | Generic DASH manifest detection, segment template rewriting and placeholder rejection |
 | `tests/unit/playback-preferences.test.ts` | Hindi/highest/off defaults, storage round-trip and junk rejection, language aliases and matching, source ordering with HTTP-first tiers and dead swarms last, audio/subtitle pickers, quality labels |
 | `tests/unit/stream-rank.test.ts` | Health tiers, HTTP vs measured torrent ordering, dead-swarm demotion, availability flags |
 | `tests/unit/home-snapshot.test.ts` | Home shell persistence, signature invalidation, stale-while-revalidate, failed-refresh fallback |
@@ -71,8 +73,8 @@ npm run e2e
 The Playwright config builds the app, starts the standalone server on port `3100` with an isolated
 SQLite database at `./.data/e2e.db`, and runs against a real browser. Local runs use installed
 Google Chrome; CI uses Playwright's bundled Chromium. Tests call the real Internet Archive,
-Wikimedia Commons, NASA and TED, plus the built-in `Open Movies` plugin, so they require outbound
-network access.
+Wikimedia Commons, PeerTube, NASA and TED, plus the built-in `Open Movies` plugin, so they require
+outbound network access.
 
 Useful switches:
 
@@ -142,7 +144,7 @@ Before tagging a release, verify in a real browser:
 - [ ] A series episode plays; autoplay-next appears at the end and advances.
 - [ ] Removing a history entry and "clear all" update Continue watching.
 - [ ] Favourite toggles from watch and library pages.
-- [ ] Providers: disable/enable Internet Archive, Wikimedia Commons, NASA and TED; install/uninstall
+- [ ] Providers: disable/enable Internet Archive, Wikimedia Commons, PeerTube, NASA and TED; install/uninstall
   Open Movies; sync the official
       repository; add a bad URL and see a clear error.
 - [ ] Settings: health check passes; reset profile requires confirmation and clears data.

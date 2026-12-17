@@ -51,6 +51,21 @@ describe("media tokens", () => {
     }
   });
 
+  it("allows the MovieFox CDN token header", () => {
+    const token = signMediaToken(url, "stremio", "stream", 3600, [], {
+      referer: "https://mzfi.me/",
+      "x-mb-token": "Edge-Cache-Cookie=a:b:c",
+    });
+    const result = verifyMediaToken(token, "stream");
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.payload.x).toEqual({
+        referer: "https://mzfi.me/",
+        "x-mb-token": "Edge-Cache-Cookie=a:b:c",
+      });
+    }
+  });
+
   it("rejects a token carrying a disallowed header", () => {
     const token = signMediaToken(url, "vidlink", "stream");
     const [payload, signature] = token.split(".");

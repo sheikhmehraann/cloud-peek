@@ -3,6 +3,7 @@ import { internetArchiveProvider } from "@/lib/providers/internet-archive";
 import { nasaProvider } from "@/lib/providers/nasa";
 import { tedProvider } from "@/lib/providers/ted";
 import { wikimediaProvider } from "@/lib/providers/wikimedia";
+import { peerTubeProvider } from "@/lib/providers/peertube";
 import { appleTvProvider } from "@/lib/providers/apple-tv";
 import { stremioProvider } from "@/lib/providers/stremio";
 import { localFilesProvider } from "@/lib/providers/local";
@@ -20,6 +21,7 @@ const BUILTIN_PROVIDERS: Provider[] = [
   internetArchiveProvider,
   appleTvProvider,
   wikimediaProvider,
+  peerTubeProvider,
   nasaProvider,
   tedProvider,
 ];

@@ -39,7 +39,7 @@ test.describe("smoke", () => {
     const providersResponse = await request.get("/api/providers");
     expect(providersResponse.ok()).toBeTruthy();
     const providers = await providersResponse.json();
-    for (const id of ["internet-archive", "wikimedia-commons", "nasa", "ted"]) {
+    for (const id of ["internet-archive", "wikimedia-commons", "nasa", "ted", "peertube"]) {
       expect(
         providers.providers.some(
           (entry: { id: string; enabled: boolean }) => entry.id === id && entry.enabled,
@@ -57,12 +57,23 @@ test.describe("smoke", () => {
     expect(shelfProviders.has("wikimedia-commons")).toBe(true);
     expect(shelfProviders.has("nasa")).toBe(true);
     expect(shelfProviders.has("ted")).toBe(true);
+    expect(shelfProviders.has("peertube")).toBe(true);
 
     const searchResponse = await request.get("/api/search?q=apollo", { timeout: 90_000 });
     expect(searchResponse.ok()).toBeTruthy();
     const search = await searchResponse.json();
     expect(
       search.items.some((item: { provider: { id: string } }) => item.provider.id === "nasa"),
+    ).toBe(true);
+
+    const peerTubeResponse = await request.get("/api/search?q=peertube", { timeout: 90_000 });
+    expect(peerTubeResponse.ok()).toBeTruthy();
+    const peerTube = await peerTubeResponse.json();
+    expect(
+      peerTube.items.some(
+        (item: { provider: { id: string }; title: string }) =>
+          item.provider.id === "peertube" && /peertube/i.test(item.title),
+      ),
     ).toBe(true);
   });
 
