@@ -2,16 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  CalendarClock,
-  Film,
-  Flame,
-  LoaderCircle,
-  Sparkles,
-  Star,
-  TriangleAlert,
-  Tv,
-} from "lucide-react";
+import { LoaderCircle, TriangleAlert } from "lucide-react";
 import { api, ApiError } from "@/lib/client/api";
 import type { PublicSummary } from "@/lib/client/types";
 import { MediaCard } from "@/components/media/MediaCard";
@@ -25,14 +16,14 @@ interface CatalogueResponse {
 }
 
 const TYPES = [
-  { value: "movie", label: "Movies", icon: Film },
-  { value: "series", label: "Series", icon: Tv },
+  { value: "movie", label: "Movies" },
+  { value: "series", label: "Series" },
 ] as const;
 
 const SORTS = [
-  { value: "popular", label: "Popular now", icon: Flame },
-  { value: "top", label: "Top rated", icon: Star },
-  { value: "new", label: "New releases", icon: CalendarClock },
+  { value: "popular", label: "Popular" },
+  { value: "top", label: "Top rated" },
+  { value: "new", label: "New releases" },
 ] as const;
 
 type BrowseType = (typeof TYPES)[number]["value"];
@@ -110,76 +101,61 @@ export function BrowseClient() {
   }, [load]);
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] px-[var(--page-gutter)] pb-24 pt-10 sm:pt-14">
-      <div className="max-w-3xl">
-        <p className="eyebrow eyebrow-accent">Worldwide catalogue</p>
-        <h1 className="display mt-3 text-balance text-[clamp(2.6rem,6vw,4.8rem)] text-[#f6f0e3]">
-          The whole <span className="italic text-accent">catalogue</span>
+    <div className="mx-auto w-full max-w-[1600px] px-[var(--page-gutter)] pb-24 pt-8 sm:pt-12">
+      <div className="max-w-2xl">
+        <h1 className="display text-balance text-[clamp(2.1rem,4.6vw,3.5rem)] text-text">
+          Browse the catalogue
         </h1>
-        <p className="mt-4 max-w-2xl text-sm leading-7 text-mist">
-          Every movie and series the catalogue addons know about, page after page — not just the
-          rows on the home page. Pick a lane and keep loading.
+        <p className="mt-3 text-[0.95rem] leading-7 text-muted">
+          Every movie and series the enabled addons know about. Filter by type, sort order or
+          genre, and load more as you go.
         </p>
       </div>
 
-      <div className="mt-8 flex flex-wrap items-center gap-2.5">
-        <div className="flex w-full items-center gap-1 rounded-full border border-white/[0.09] bg-black/25 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-xl sm:w-auto">
-          {TYPES.map((entry) => {
-            const Icon = entry.icon;
-            return (
-              <button
-                key={entry.value}
-                type="button"
-                onClick={() => setParams({ type: entry.value })}
-                aria-pressed={type === entry.value}
-                className={cn(
-                  "flex min-h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-[0.8rem] font-medium transition sm:flex-none",
-                  type === entry.value
-                    ? "bg-[#f6f0e3] text-[#14110c] shadow-[0_8px_20px_-10px_rgba(246,240,227,0.5)]"
-                    : "text-mist/80 hover:text-white",
-                )}
-              >
-                <Icon className="size-3.5" />
-                {entry.label}
-              </button>
-            );
-          })}
+      <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div role="group" aria-label="Media type" className="flex items-center gap-2">
+          <span className="text-xs font-medium text-faint">Type</span>
+          {TYPES.map((entry) => (
+            <button
+              key={entry.value}
+              type="button"
+              onClick={() => setParams({ type: entry.value })}
+              aria-pressed={type === entry.value}
+              className={cn("chip", type === entry.value && "chip-active")}
+            >
+              {entry.label}
+            </button>
+          ))}
         </div>
 
-        <div className="flex w-full items-center gap-1 rounded-full border border-white/[0.09] bg-black/25 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-xl sm:w-auto">
-          {SORTS.map((entry) => {
-            const Icon = entry.icon;
-            return (
-              <button
-                key={entry.value}
-                type="button"
-                onClick={() => setParams({ sort: entry.value })}
-                aria-pressed={sort === entry.value}
-                className={cn(
-                  "flex min-h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-[0.8rem] font-medium transition sm:flex-none sm:px-3.5",
-                  sort === entry.value
-                    ? "bg-[#f6f0e3] text-[#14110c] shadow-[0_8px_20px_-10px_rgba(246,240,227,0.5)]"
-                    : "text-mist/80 hover:text-white",
-                )}
-              >
-                <Icon className="size-3.5" />
-                {entry.label}
-              </button>
-            );
-          })}
+        <div role="group" aria-label="Sort order" className="flex items-center gap-2">
+          <span className="text-xs font-medium text-faint">Sort</span>
+          {SORTS.map((entry) => (
+            <button
+              key={entry.value}
+              type="button"
+              onClick={() => setParams({ sort: entry.value })}
+              aria-pressed={sort === entry.value}
+              className={cn("chip", sort === entry.value && "chip-active")}
+            >
+              {entry.label}
+            </button>
+          ))}
         </div>
       </div>
 
       {genres.length > 0 && (
-        <div className="no-scrollbar -mx-[var(--page-gutter)] mt-4 flex gap-2 overflow-x-auto px-[var(--page-gutter)] pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" style={{ scrollPaddingLeft: "var(--page-gutter)" }}>
+        <div
+          role="group"
+          aria-label="Genre"
+          style={{ scrollPaddingLeft: "var(--page-gutter)" }}
+          className="no-scrollbar -mx-[var(--page-gutter)] mt-3 flex gap-2 overflow-x-auto px-[var(--page-gutter)] pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+        >
           <button
             type="button"
             onClick={() => setParams({ genre: "" })}
             aria-pressed={!genre}
-            className={cn(
-              "chip min-h-8 shrink-0 px-3.5 py-1.5 text-[0.68rem] transition hover:text-white",
-              !genre && "chip-active",
-            )}
+            className={cn("chip shrink-0", !genre && "chip-active")}
           >
             All genres
           </button>
@@ -189,10 +165,7 @@ export function BrowseClient() {
               type="button"
               onClick={() => setParams({ genre: entry })}
               aria-pressed={genre === entry}
-              className={cn(
-                "chip min-h-8 shrink-0 px-3.5 py-1.5 text-[0.68rem] transition hover:text-white",
-                genre === entry && "chip-active",
-              )}
+              className={cn("chip shrink-0", genre === entry && "chip-active")}
             >
               {entry}
             </button>
@@ -200,50 +173,43 @@ export function BrowseClient() {
         </div>
       )}
 
-      <div className="mt-7 flex items-center justify-between gap-4 border-b border-white/[0.08] pb-3.5">
-        <p className="mono flex min-w-0 items-center gap-2 text-[0.68rem] uppercase tracking-[0.14em] text-mist/70">
-          <span className="size-1.5 shrink-0 rounded-full bg-accent" />
-          <span className="truncate">
-            {type === "movie" ? "Films" : "Series"}
-            {genre ? ` · ${genre}` : ""} · page {page}
-          </span>
+      <div className="mt-7 flex items-center justify-between gap-4 border-b border-line-soft pb-3 text-sm text-muted">
+        <p className="truncate">
+          {type === "movie" ? "Movies" : "Series"}
+          {genre ? ` / ${genre}` : ""} / page {page}
         </p>
-        <p className="mono shrink-0 text-[0.68rem] uppercase tracking-[0.14em] text-mist/55">
-          {items.length} loaded
-        </p>
+        <p className="shrink-0 text-faint">{items.length} loaded</p>
       </div>
 
       {error && (
-        <div className="glass-soft mt-8 flex items-start gap-2.5 rounded-2xl border-red-400/25 px-5 py-4 text-sm text-red-200">
-          <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+        <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-danger/30 bg-danger/[0.06] px-4 py-3.5 text-sm text-text">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" />
           <p>{error}</p>
         </div>
       )}
 
       {loading && items.length === 0 ? (
-        <div className="mt-8">
+        <div className="mt-6">
           <GridSkeleton count={18} />
         </div>
       ) : items.length > 0 ? (
         <>
-          <div className="mt-7 grid grid-cols-2 gap-x-3.5 gap-y-7 sm:grid-cols-3 sm:gap-y-8 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
+          <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
             {items.map((item, index) => (
               <MediaCard key={`${item.key}-${index}`} item={item} eager={index < 8} />
             ))}
           </div>
           {hasNext && (
-            <div className="mt-12 flex justify-center">
+            <div className="mt-10 flex justify-center">
               <button
                 type="button"
                 disabled={loading}
                 onClick={() => void load(page + 1, false)}
-                className="btn-glass h-12 w-full px-7 sm:w-auto"
+                className="btn-glass h-11 w-full px-6 sm:w-auto"
               >
                 {loading ? (
-                  <LoaderCircle className="size-4 spinner" />
-                ) : (
-                  <Sparkles className="size-4 text-accent" />
-                )}
+                  <LoaderCircle className="size-4 spinner" aria-hidden="true" />
+                ) : null}
                 {loading ? "Loading" : `Load page ${page + 1}`}
               </button>
             </div>
@@ -251,10 +217,11 @@ export function BrowseClient() {
         </>
       ) : (
         !loading && (
-          <div className="mt-20 text-center">
-            <h2 className="display text-2xl text-[#f6f0e3]">Nothing in this lane</h2>
-            <p className="mt-2 text-sm text-mist">
-              The catalogue returned no titles for this combination. Try another genre.
+          <div className="mt-16 text-center">
+            <h2 className="display text-2xl text-text">No titles for this filter</h2>
+            <p className="mt-2 text-sm text-muted">
+              Nothing matched this type, sort order and genre together. Pick another genre or
+              switch between movies and series.
             </p>
           </div>
         )

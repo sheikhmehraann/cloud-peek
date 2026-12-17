@@ -13,6 +13,7 @@ import {
   parseMovieBoxAudioVariants,
   type MovieBoxAudioVariant,
 } from "@/lib/providers/moviebox-dubs";
+import { movieBoxPlayQuery } from "@/lib/providers/moviebox-play";
 import { normalizeLanguageTag } from "@/lib/playback/preferences";
 
 /**
@@ -324,7 +325,12 @@ async function playSubject(params: {
   const domain = await getPlayerDomain();
   const typePath = params.kind === "series" ? "/tv/detail" : "/movie/detail";
   const referer = `${domain}/spa/videoPlayPage/movies/${params.detailPath}?id=${params.subjectId}&type=${typePath}&detailSe=${params.se}&detailEp=${params.ep}&lang=en`;
-  const url = `${domain}/wefeed-h5api-bff/subject/play?subjectId=${encodeURIComponent(params.subjectId)}&se=${params.se}&ep=${params.ep}&detailPath=${encodeURIComponent(params.detailPath)}`;
+  const url = `${domain}/wefeed-h5api-bff/subject/play?${movieBoxPlayQuery({
+    subjectId: params.subjectId,
+    detailPath: params.detailPath,
+    season: params.se,
+    episode: params.ep,
+  })}`;
 
   for (let attempt = 0; attempt < 2; attempt++) {
     const token = await ensureToken(attempt > 0);
@@ -333,7 +339,9 @@ async function playSubject(params: {
         "user-agent": BROWSER_UA,
         accept: "application/json",
         "x-client-info": API_HEADERS["x-client-info"],
+        "x-request-lang": "en",
         "x-source": "",
+        origin: domain,
         referer,
         authorization: `Bearer ${token}`,
       },

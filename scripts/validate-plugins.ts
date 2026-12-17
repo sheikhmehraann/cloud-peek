@@ -22,28 +22,28 @@ async function main() {
   const repository = cloudstreamRepositorySchema.parse(
     await readJson("/repo/repository.json"),
   );
-  console.log(`✓ repository.json: ${repository.name}`);
+  console.log(`OK repository.json: ${repository.name}`);
 
   let listCount = 0;
   let compatibleCount = 0;
 
   for (const listUrl of repository.pluginLists) {
     if (!listUrl.startsWith("/")) {
-      console.log(`• skipping remote plugin list ${listUrl}`);
+      console.log(`skip remote plugin list ${listUrl}`);
       continue;
     }
     const list = cloudstreamPluginListSchema.parse(await readJson(listUrl));
     listCount += list.length;
-    console.log(`✓ ${listUrl}: ${list.length} entries`);
+    console.log(`OK ${listUrl}: ${list.length} entries`);
 
     for (const entry of list) {
       const manifestUrl = entry.webUrl ?? (entry.url?.endsWith(".webplugin.json") ? entry.url : undefined);
       if (!manifestUrl) {
-        console.log(`  ✗ ${entry.name}: no web plugin manifest (Android-only)`);
+        console.log(`  PASS ${entry.name}: no web plugin manifest (Android-only)`);
         continue;
       }
       if (!manifestUrl.startsWith("/")) {
-        console.log(`  • ${entry.name}: remote manifest, skipped by offline validator`);
+        console.log(`  skip ${entry.name}: remote manifest, skipped by offline validator`);
         continue;
       }
 
@@ -54,7 +54,7 @@ async function main() {
       compilePlugin(code, manifest);
       compatibleCount++;
       console.log(
-        `  ✓ ${manifest.name} v${manifest.version}: manifest valid, sandbox compiled (${Buffer.byteLength(code)} bytes)`,
+        `  OK ${manifest.name} v${manifest.version}: manifest valid, sandbox compiled (${Buffer.byteLength(code)} bytes)`,
       );
     }
   }

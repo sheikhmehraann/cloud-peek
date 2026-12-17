@@ -140,6 +140,17 @@ export const DEFAULT_ADDONS: DefaultAddon[] = [
 export const SUGGESTED_ADDONS: DefaultAddon[] = [
   ...DEFAULT_ADDONS,
   {
+    url: "https://torrentsdb.com",
+    name: "TorrentsDB",
+    description:
+      "Aggregates public torrent indexers into one stream list with resolution, seed and size metadata.",
+  },
+  {
+    url: "https://peerflix.mov",
+    name: "Peerflix",
+    description: "Peer-to-peer stream addon for public torrent swarms.",
+  },
+  {
     url: "https://mediafusion.elfhosted.com",
     name: "MediaFusion",
     description: "Community stream addon with regional and multi-language sources.",
@@ -150,9 +161,16 @@ export const SUGGESTED_ADDONS: DefaultAddon[] = [
     description: "Debrid-oriented stream addon with cached torrent results.",
   },
   {
-    url: "https://peerflix-addon.onrender.com",
-    name: "Peerflix",
-    description: "Peer-to-peer stream addon for public torrent swarms.",
+    url: "https://catalog.nuvio.tv",
+    name: "Nuvio Catalog",
+    description:
+      "Curated movie and series shelves: trending, popular, streaming-service picks, documentaries and family titles.",
+  },
+  {
+    url: "https://mylistsaddon.com",
+    name: "My Lists",
+    description:
+      "New on streaming, trending and box-office catalogues plus a searchable movie and series index.",
   },
 ];
 

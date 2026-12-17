@@ -3,16 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  ArrowRight,
-  Film,
-  LoaderCircle,
-  Search,
-  Sparkles,
-  TriangleAlert,
-  Tv,
-  X,
-} from "lucide-react";
+import { ArrowRight, LoaderCircle, Search, TriangleAlert, X } from "lucide-react";
 import { api, ApiError } from "@/lib/client/api";
 import type { PublicSummary, SearchData } from "@/lib/client/types";
 import { MediaCard } from "@/components/media/MediaCard";
@@ -31,10 +22,25 @@ const SUGGESTIONS = [
 ];
 
 const TYPES = [
-  { value: "all", label: "All", icon: Sparkles },
-  { value: "movie", label: "Films", icon: Film },
-  { value: "series", label: "Series", icon: Tv },
+  { value: "all", label: "All" },
+  { value: "movie", label: "Movies" },
+  { value: "series", label: "Series" },
 ] as const;
+
+const NOTES = [
+  {
+    title: "Worldwide catalogue",
+    body: "Cinemeta supplies every IMDb movie and series, stream addons supply playable releases, and OpenSubtitles fills in subtitles.",
+  },
+  {
+    title: "Addons, not scraping",
+    body: "Every source comes from an open Stremio addon you can install, disable or remove. Streams are fetched and signed server-side.",
+  },
+  {
+    title: "Your library stays yours",
+    body: "History, favourites and continue-watching live in your own Cloud Peek database, keyed by an anonymous cookie.",
+  },
+];
 
 type SearchType = (typeof TYPES)[number]["value"];
 
@@ -61,8 +67,8 @@ export function SearchClient() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    // Auto-focus is helpful with a keyboard, but popping the soft keyboard on
-    // phones hides the results before the viewer has even typed.
+    // Auto-focus helps with a keyboard, but popping the soft keyboard on phones
+    // hides the results before the viewer has typed anything.
     if (window.matchMedia("(min-width: 768px)").matches) inputRef.current?.focus();
   }, []);
 
@@ -149,63 +155,65 @@ export function SearchClient() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] px-[var(--page-gutter)] pb-20 pt-10 sm:pt-14">
-      <div className="max-w-3xl">
-        <p className="eyebrow eyebrow-accent">Search worldwide</p>
-        <h1 className="display mt-3 text-balance text-[clamp(2.6rem,6vw,4.6rem)] text-[#f6f0e3]">
-          Find your next <span className="italic text-accent">watch</span>
+    <div className="mx-auto w-full max-w-[1600px] px-[var(--page-gutter)] pb-20 pt-8 sm:pt-12">
+      <div className="max-w-2xl">
+        <h1 className="display text-balance text-[clamp(2.1rem,4.6vw,3.5rem)] text-text">
+          Find your next watch
         </h1>
-        <p className="mt-4 max-w-xl text-sm leading-7 text-mist">
-          Every movie and series on IMDb, playable through your installed addons — plus Internet
+        <p className="mt-3 text-[0.95rem] leading-7 text-muted">
+          Search every movie and series on IMDb through your installed addons, plus Internet
           Archive, Wikimedia, NASA, TED and any repository you add.
         </p>
       </div>
 
-      <form onSubmit={submit} className="relative mt-8 max-w-3xl" role="search">
-        <div className="glass glass-sheen flex h-[3.75rem] items-center gap-2 rounded-full p-1.5 pl-5 transition-[border-color,box-shadow] duration-200 focus-within:border-accent/50 focus-within:shadow-[0_0_0_4px_rgba(233,180,76,0.1),0_22px_54px_-30px_rgba(0,0,0,0.9)]">
-          <Search className="size-5 shrink-0 text-mist/75" aria-hidden="true" />
-          <input
-            ref={inputRef}
-            type="search"
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            placeholder="Search by title, actor, director, genre…"
-            aria-label="Search"
-            enterKeyHint="search"
-            autoComplete="off"
-            spellCheck={false}
-            className="search-input h-full min-w-0 flex-1 bg-transparent text-base text-[#f4efe5] outline-none placeholder:text-mist/55 focus-visible:outline-none"
-          />
-          {input && (
-            <button
-              type="button"
-              onClick={() => {
-                setInput("");
-                inputRef.current?.focus();
-              }}
-              aria-label="Clear search"
-              className="grid size-8 shrink-0 place-items-center rounded-full text-mist/70 transition hover:bg-white/[0.08] hover:text-white"
-            >
-              <X className="size-4" />
-            </button>
-          )}
-          <button type="submit" className="btn-accent h-full shrink-0 px-5 text-sm sm:px-6">
+      <form onSubmit={submit} className="mt-7 max-w-2xl" role="search">
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-faint"
+              aria-hidden="true"
+            />
+            <input
+              ref={inputRef}
+              type="search"
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              placeholder="Title, actor, director or genre"
+              aria-label="Search"
+              enterKeyHint="search"
+              autoComplete="off"
+              spellCheck={false}
+              className="search-input h-12 pl-11 pr-10 text-base"
+            />
+            {input && (
+              <button
+                type="button"
+                onClick={() => {
+                  setInput("");
+                  inputRef.current?.focus();
+                }}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-faint transition hover:bg-white/10 hover:text-text"
+              >
+                <X className="size-4" />
+              </button>
+            )}
+          </div>
+          <button type="submit" className="btn-accent h-12 shrink-0 px-6 text-[0.92rem]">
             Search
           </button>
         </div>
       </form>
 
       {!query && (
-        <div className="mt-5 flex max-w-3xl flex-wrap items-center gap-2">
-          <span className="mono mr-1 text-[0.68rem] uppercase tracking-[0.14em] text-mist/55">
-            Try
-          </span>
+        <div className="mt-5 flex max-w-2xl flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-faint">Try</span>
           {SUGGESTIONS.map((suggestion) => (
             <button
               key={suggestion}
               type="button"
               onClick={() => searchSuggestion(suggestion)}
-              className="chip min-h-8 px-3.5 py-1.5 text-[0.68rem] transition hover:border-accent/40 hover:text-accent-soft"
+              className="chip"
             >
               {suggestion}
             </button>
@@ -214,35 +222,26 @@ export function SearchClient() {
       )}
 
       {query && (
-        <div className="mt-10">
-          <div className="flex flex-col gap-4 border-b border-white/[0.08] pb-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex w-full items-center gap-1 rounded-full border border-white/[0.09] bg-black/25 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-xl sm:w-auto">
-              {TYPES.map((entry) => {
-                const Icon = entry.icon;
-                return (
-                  <button
-                    key={entry.value}
-                    type="button"
-                    onClick={() => changeType(entry.value)}
-                    aria-pressed={type === entry.value}
-                    className={cn(
-                      "flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-[0.8rem] font-medium transition sm:flex-none",
-                      type === entry.value
-                        ? "bg-[#f6f0e3] text-[#14110c] shadow-[0_8px_20px_-10px_rgba(246,240,227,0.5)]"
-                        : "text-mist/80 hover:text-white",
-                    )}
-                  >
-                    <Icon className="size-3.5" />
-                    {entry.label}
-                  </button>
-                );
-              })}
+        <div className="mt-9">
+          <div className="flex flex-col gap-4 border-b border-line-soft pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div role="group" aria-label="Result type" className="flex items-center gap-2">
+              {TYPES.map((entry) => (
+                <button
+                  key={entry.value}
+                  type="button"
+                  onClick={() => changeType(entry.value)}
+                  aria-pressed={type === entry.value}
+                  className={cn("chip", type === entry.value && "chip-active")}
+                >
+                  {entry.label}
+                </button>
+              ))}
             </div>
-            <p className="mono flex items-center gap-2 text-[0.68rem] uppercase tracking-[0.14em] text-mist/70">
+            <p className="flex items-center gap-2 text-sm text-muted">
               {loading && page === 1 ? (
                 <>
-                  <LoaderCircle className="size-3.5 spinner text-accent" />
-                  Searching providers…
+                  <LoaderCircle className="size-3.5 spinner text-accent" aria-hidden="true" />
+                  Searching providers
                 </>
               ) : searched ? (
                 `${items.length} result${items.length === 1 ? "" : "s"} for “${query}”`
@@ -253,63 +252,59 @@ export function SearchClient() {
           </div>
 
           {providerErrors.length > 0 && (
-            <div className="glass-soft mt-4 flex items-start gap-2.5 rounded-2xl border-accent/25 px-4 py-3 text-xs text-accent-soft/90">
-              <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-accent" />
-              <p className="leading-5">
+            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-warn/30 bg-warn/[0.06] px-4 py-3 text-sm text-text">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden="true" />
+              <p className="leading-6">
                 {providerErrors.map((entry) => `${entry.providerName}: ${entry.message}`).join(" · ")}
               </p>
             </div>
           )}
 
           {error && (
-            <div className="glass-soft mt-6 rounded-2xl border-red-400/25 px-5 py-4 text-sm text-red-200">
+            <div className="mt-6 rounded-xl border border-danger/30 bg-danger/[0.06] px-4 py-3.5 text-sm text-text">
               {error}
             </div>
           )}
 
           {loading && page === 1 ? (
-            <div className="mt-8">
+            <div className="mt-6">
               <GridSkeleton count={12} />
             </div>
           ) : items.length > 0 ? (
             <>
-              <div className="mt-7 grid grid-cols-2 gap-x-3.5 gap-y-7 sm:grid-cols-3 sm:gap-y-8 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+              <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
                 {items.map((item, index) => (
                   <MediaCard key={`${item.key}-${index}`} item={item} eager={index < 6} />
                 ))}
               </div>
               {hasNext && (
-                <div className="mt-12 flex justify-center">
+                <div className="mt-10 flex justify-center">
                   <button
                     type="button"
                     disabled={loading}
                     onClick={() => setPage((current) => current + 1)}
-                    className="btn-glass h-12 w-full px-7 sm:w-auto"
+                    className="btn-glass h-11 w-full px-6 sm:w-auto"
                   >
                     {loading ? (
-                      <LoaderCircle className="size-4 spinner" />
-                    ) : (
-                      <Sparkles className="size-4 text-accent" />
-                    )}
+                      <LoaderCircle className="size-4 spinner" aria-hidden="true" />
+                    ) : null}
                     {loading ? "Loading" : "Load more results"}
                   </button>
                 </div>
               )}
             </>
           ) : !loading && searched ? (
-            <div className="mx-auto mt-16 flex max-w-md flex-col items-center text-center">
-              <span className="glass-soft grid size-16 place-items-center rounded-2xl text-mist">
-                <Search className="size-6 text-accent" />
+            <div className="mx-auto mt-14 flex max-w-md flex-col items-center text-center">
+              <span className="grid size-12 place-items-center rounded-xl border border-line bg-surface text-faint">
+                <Search className="size-5" aria-hidden="true" />
               </span>
-              <h2 className="display mt-5 text-3xl text-[#f6f0e3]">
-                Nothing matching “{query}”
-              </h2>
-              <p className="mt-2 text-sm leading-6 text-mist/85">
-                Try a shorter title, a year, or a broader genre. Not every provider indexes the
-                same catalogue.
+              <h2 className="display mt-4 text-2xl text-text">Nothing matching “{query}”</h2>
+              <p className="mt-2 text-sm leading-6 text-muted">
+                Try a shorter title, a year, or a broader genre. Not every provider indexes the same
+                catalogue.
               </p>
-              <Link href="/browse" className="btn-glass mt-6 h-11 px-5 text-sm">
-                Browse the catalogue <ArrowRight className="size-3.5" />
+              <Link href="/browse" className="btn-glass mt-5 h-10 px-4 text-sm">
+                Browse the catalogue <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </div>
           ) : null}
@@ -317,27 +312,11 @@ export function SearchClient() {
       )}
 
       {!query && (
-        <div className="mt-14 grid max-w-5xl gap-3 sm:grid-cols-3">
-          {[
-            {
-              title: "Worldwide catalogue",
-              body: "Cinemeta supplies every IMDb movie and series, Torrentio supplies playable releases and OpenSubtitles adds subtitles.",
-            },
-            {
-              title: "Addons, not scraping",
-              body: "Every source comes from an open Stremio addon you can install, disable or remove. Streams are fetched and signed server-side.",
-            },
-            {
-              title: "Your library stays yours",
-              body: "History, favourites and continue-watching live in your own Cloud Peek database, keyed by an anonymous cookie.",
-            },
-          ].map((card, index) => (
-            <div key={card.title} className="glass-card glass-sheen p-6">
-              <span className="mono text-[0.68rem] tracking-[0.2em] text-accent/80">
-                0{index + 1}
-              </span>
-              <h2 className="display mt-3 text-2xl text-[#f6f0e3]">{card.title}</h2>
-              <p className="mt-2 text-[0.82rem] leading-6 text-mist/85">{card.body}</p>
+        <div className="mt-12 grid max-w-5xl gap-3 sm:grid-cols-3">
+          {NOTES.map((card) => (
+            <div key={card.title} className="rounded-xl border border-line bg-surface p-5">
+              <h2 className="text-[0.95rem] font-semibold text-text">{card.title}</h2>
+              <p className="mt-1.5 text-sm leading-6 text-muted">{card.body}</p>
             </div>
           ))}
         </div>

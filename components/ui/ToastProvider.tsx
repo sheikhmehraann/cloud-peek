@@ -64,18 +64,22 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               key={item.id}
               role={item.kind === "error" ? "alert" : undefined}
               className={cn(
-                "pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-2xl border px-4 py-3 text-[0.84rem] shadow-[0_24px_60px_-20px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,244,225,0.12)] backdrop-blur-2xl",
+                "pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-xl border bg-elevated px-4 py-3 text-sm shadow-[var(--shadow-pop)]",
                 item.kind === "error"
-                  ? "border-red-400/35 bg-[#1b0e0b]/90 text-red-50"
+                  ? "border-danger/45 text-text"
                   : item.kind === "success"
-                    ? "border-accent/35 bg-[#17130c]/90 text-accent-soft"
-                    : "border-white/15 bg-[#14110d]/90 text-[#f4efe5]",
+                    ? "border-accent/40 text-text"
+                    : "border-line-strong text-text",
               )}
             >
               <Icon
                 className={cn(
                   "mt-0.5 size-4 shrink-0",
-                  item.kind === "success" ? "text-accent" : item.kind === "error" ? "text-red-300" : "text-mist",
+                  item.kind === "success"
+                    ? "text-accent"
+                    : item.kind === "error"
+                      ? "text-danger"
+                      : "text-muted",
                 )}
                 aria-hidden="true"
               />
@@ -83,7 +87,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => dismiss(item.id)}
-                className="-mr-1 grid size-7 shrink-0 place-items-center rounded-full text-current opacity-70 transition hover:bg-white/10 hover:opacity-100"
+                className="-mr-1 grid size-7 shrink-0 place-items-center rounded-md text-muted transition hover:bg-white/10 hover:text-text"
                 aria-label="Dismiss notification"
               >
                 <X className="size-4" />

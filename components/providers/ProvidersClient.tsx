@@ -41,6 +41,12 @@ type Tab = "providers" | "extensions" | "repositories";
 const EXTENSION_PAGE_SIZE = 24;
 const REPOSITORY_PAGE_SIZE = 25;
 
+const INPUT_CLASS =
+  "h-10 w-full rounded-lg border border-line bg-bg px-3 text-sm text-text outline-none transition-colors placeholder:text-faint hover:border-line-strong focus:border-accent";
+
+const SEARCH_INPUT_CLASS =
+  "h-10 w-full rounded-lg border border-line bg-bg pl-9 pr-3 text-sm text-text outline-none transition-colors placeholder:text-faint hover:border-line-strong focus:border-accent";
+
 interface ProvidersResponse {
   providers: PublicProvider[];
   errors: Record<string, string>;
@@ -69,13 +75,13 @@ function providerIcon(provider: PublicProvider): string | null {
 function statusBadge(status: "ok" | "down" | "slow" | "beta") {
   switch (status) {
     case "down":
-      return "border-red-400/20 bg-red-400/10 text-red-300";
+      return "border-danger/30 bg-danger/10 text-danger";
     case "slow":
-      return "border-amber-400/20 bg-amber-400/10 text-amber-200";
+      return "border-warn/30 bg-warn/10 text-warn";
     case "beta":
-      return "border-sky-400/20 bg-sky-400/10 text-sky-200";
+      return "border-sky/30 bg-sky/10 text-sky";
     default:
-      return "border-white/10 bg-white/[0.04] text-mist";
+      return "border-line bg-white/[0.03] text-muted";
   }
 }
 
@@ -469,15 +475,22 @@ export function ProvidersClient() {
     );
   }
 
+  const allDirectoryAdded = SUGGESTED_REPOSITORIES.every((entry) =>
+    addedRepositoryUrls.has(entry.url.toLowerCase()),
+  );
+  const proDefaultsAdded = SUGGESTED_REPOSITORIES.filter((entry) => entry.proDefault).every((entry) =>
+    addedRepositoryUrls.has(entry.url.toLowerCase()),
+  );
+
   return (
-    <div className="mx-auto w-full max-w-[1600px] px-[var(--page-gutter)] pb-24 pt-10 sm:pt-14">
-      <div className="flex flex-col gap-5 pb-7 lg:flex-row lg:items-end lg:justify-between">
+    <div className="mx-auto w-full max-w-[1600px] px-[var(--page-gutter)] pb-24 pt-8 sm:pt-12">
+      <div className="flex flex-col gap-5 border-b border-line-soft pb-7 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="eyebrow eyebrow-accent">Control room</p>
-          <h1 className="display mt-3 text-[clamp(2.6rem,6vw,4.6rem)] text-[#f6f0e3]">
-            Providers &amp; <span className="italic text-accent">plugins</span>
+          <p className="mono text-xs uppercase tracking-[0.14em] text-accent">Control room</p>
+          <h1 className="display mt-2 text-[clamp(2.4rem,5.5vw,4rem)] text-text">
+            Providers &amp; plugins
           </h1>
-          <p className="mt-4 max-w-2xl text-sm leading-7 text-mist">
+          <p className="mt-3 max-w-2xl text-sm leading-7 text-muted">
             Cloud Peek is provider-agnostic. Enable built-in sources, install sandboxed web
             plugins, and add CloudStream-format repositories. Android extensions are catalogued
             but never executed.
@@ -485,45 +498,49 @@ export function ProvidersClient() {
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="chip">
-            <ServerCog className="size-3.5" />
+            <ServerCog className="size-3.5" aria-hidden="true" />
             {settings?.database ?? "database"}
           </span>
           <span className="chip">
-            <Plug className="size-3.5" />
+            <Plug className="size-3.5" aria-hidden="true" />
             {providers.length} providers
           </span>
           <span className="chip">
-            <Puzzle className="size-3.5" />
+            <Puzzle className="size-3.5" aria-hidden="true" />
             {installableCount} web extensions
           </span>
         </div>
       </div>
 
       {error && (
-        <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-amber-400/15 bg-amber-400/[0.05] px-4 py-3 text-xs text-amber-100/75 backdrop-blur-xl">
-          <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-amber-300" />
-          {error}
+        <div className="mt-6 flex items-start gap-2.5 rounded-lg border border-danger/35 bg-danger/[0.07] px-4 py-3 text-sm text-text">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" />
+          <p>{error}</p>
         </div>
       )}
 
-      <section className="glass mt-6 rounded-2xl p-4 sm:p-5">
+      <section className="glass-card mt-6 p-4 sm:p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-3">
             <span
               className={cn(
-                "mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl border",
+                "mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg border",
                 adminProtected
-                  ? "border-amber-400/20 bg-amber-400/10 text-amber-300"
-                  : "border-accent/20 bg-accent/[0.08] text-accent",
+                  ? "border-warn/30 bg-warn/10 text-warn"
+                  : "border-accent/30 bg-accent/10 text-accent",
               )}
             >
-              {adminProtected ? <ShieldAlert className="size-4" /> : <ShieldCheck className="size-4" />}
+              {adminProtected ? (
+                <ShieldAlert className="size-4" aria-hidden="true" />
+              ) : (
+                <ShieldCheck className="size-4" aria-hidden="true" />
+              )}
             </span>
             <div>
-              <p className="text-sm font-medium text-white">
+              <p className="text-sm font-medium text-text">
                 {adminProtected ? "Admin token required for changes" : "Open management"}
               </p>
-              <p className="mt-1 max-w-2xl text-xs leading-5 text-mist/70">
+              <p className="mt-1 max-w-2xl text-xs leading-5 text-muted">
                 {adminProtected
                   ? "This deployment sets ADMIN_TOKEN. The token stays in this browser's localStorage and is sent only in the x-admin-token header."
                   : "ADMIN_TOKEN is not set, so anyone who can reach this page can manage providers and plugins. Set ADMIN_TOKEN before exposing Cloud Peek publicly."}
@@ -532,28 +549,29 @@ export function ProvidersClient() {
           </div>
           <form onSubmit={saveToken} className="flex w-full max-w-md items-center gap-2">
             <div className="relative flex-1">
-              <KeyRound className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-mist" />
+              <KeyRound
+                className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-faint"
+                aria-hidden="true"
+              />
               <input
                 type="password"
                 value={tokenInput}
                 onChange={(event) => setTokenInput(event.target.value)}
                 placeholder={adminProtected ? "Paste ADMIN_TOKEN" : "Optional admin token"}
                 autoComplete="off"
-                className="h-11 w-full rounded-full border border-white/12 bg-black/35 pl-9 pr-3 text-[0.82rem] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] outline-none transition placeholder:text-mist/50 focus:border-accent/45"
+                aria-label="Admin token"
+                className="h-10 w-full rounded-lg border border-line bg-bg pl-9 pr-3 text-sm text-text outline-none transition-colors placeholder:text-faint hover:border-line-strong focus:border-accent"
               />
             </div>
-            <button
-              type="submit"
-              className="rounded-full bg-white/[0.07] px-4 py-2.5 text-xs font-medium text-white transition hover:bg-white/[0.12]"
-            >
+            <button type="submit" className="btn-glass h-10 shrink-0 px-4 text-sm">
               Save
             </button>
           </form>
         </div>
         {token && (
-          <div className="mt-3 flex items-center justify-between border-t border-white/[0.05] pt-3 text-[0.68rem] text-mist/75">
+          <div className="mt-3 flex items-center justify-between border-t border-line-soft pt-3 text-xs text-muted">
             <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="size-3.5 text-accent" />
+              <CheckCircle2 className="size-3.5 text-ok" aria-hidden="true" />
               A token is saved in this browser
             </span>
             <button
@@ -563,7 +581,7 @@ export function ProvidersClient() {
                 setTokenInput("");
                 toast("Admin token cleared", "info");
               }}
-              className="transition hover:text-white"
+              className="font-medium text-muted transition-colors hover:text-text"
             >
               Forget token
             </button>
@@ -571,7 +589,11 @@ export function ProvidersClient() {
         )}
       </section>
 
-      <div className="mt-8 flex items-center gap-1 overflow-x-auto rounded-full border border-white/[0.08] bg-white/[0.02] p-1 sm:w-fit">
+      <div
+        role="group"
+        aria-label="Provider management sections"
+        className="mt-8 flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-line bg-surface p-1"
+      >
         {(
           [
             { key: "providers", label: "Providers", icon: PlayIcon },
@@ -584,12 +606,13 @@ export function ProvidersClient() {
             <button
               key={entry.key}
               type="button"
+              aria-pressed={tab === entry.key}
               onClick={() => setTab(entry.key)}
               className={cn(
-                "flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition",
+                "flex shrink-0 items-center gap-1.5 rounded-md px-3.5 py-2 text-sm font-medium transition-colors",
                 tab === entry.key
-                  ? "bg-[#f6f0e3] text-[#14110c]"
-                  : "text-mist hover:text-white",
+                  ? "bg-text text-bg"
+                  : "text-muted hover:bg-white/[0.04] hover:text-text",
               )}
             >
               <Icon className="size-3.5" />
@@ -600,64 +623,64 @@ export function ProvidersClient() {
       </div>
 
       {tab === "providers" && (
-        <div className="mt-6 space-y-3">
+        <div className="mt-5 space-y-2.5">
           {providers.map((provider) => {
             const error = providerErrors[provider.id];
             return (
               <div
                 key={provider.id}
-                className="flex flex-col gap-4 glass rounded-2xl p-4 sm:flex-row sm:items-center sm:p-5"
+                className="glass-card flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5"
               >
                 <div className="flex min-w-0 flex-1 items-start gap-4">
-                  <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-white/[0.08] bg-ink">
+                  <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-lg border border-line bg-bg">
                     {providerIcon(provider) ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={providerIcon(provider) ?? ""}
                         alt=""
-                        className="size-9"
-                        width={36}
-                        height={36}
+                        className="size-8"
+                        width={32}
+                        height={32}
                       />
                     ) : (
-                      <Plug className="size-5 text-mist" />
+                      <Plug className="size-4 text-muted" aria-hidden="true" />
                     )}
                   </span>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-display text-base font-semibold text-white">
+                      <h2 className="font-display text-base font-semibold text-text">
                         {provider.name}
                       </h2>
-                      <span className="rounded-full border border-white/10 px-2 py-0.5 text-[0.68rem] uppercase tracking-[0.14em] text-mist/75">
+                      <span className="rounded border border-line px-1.5 py-0.5 font-mono text-[0.66rem] uppercase tracking-[0.1em] text-muted">
                         {provider.builtIn ? "built-in" : "plugin"} · v{provider.version}
                       </span>
                       {error && (
-                        <span className="rounded-full border border-red-400/20 bg-red-400/10 px-2 py-0.5 text-[0.68rem] text-red-300">
+                        <span className="rounded border border-danger/30 bg-danger/10 px-1.5 py-0.5 text-[0.66rem] text-danger">
                           load error
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 max-w-2xl text-xs leading-5 text-mist/70">
+                    <p className="mt-1 max-w-2xl text-xs leading-5 text-muted">
                       {provider.description}
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
                       {provider.types.map((type) => (
                         <span
                           key={type}
-                          className="rounded-md border border-white/[0.08] px-1.5 py-0.5 text-[0.68rem] uppercase tracking-[0.12em] text-mist/80"
+                          className="rounded border border-line px-1.5 py-0.5 text-[0.66rem] uppercase tracking-[0.1em] text-muted"
                         >
                           {type}
                         </span>
                       ))}
-                      <span className="rounded-md border border-white/[0.08] px-1.5 py-0.5 text-[0.68rem] font-mono text-mist/65">
+                      <span className="rounded border border-line px-1.5 py-0.5 font-mono text-[0.66rem] text-faint">
                         {provider.id}
                       </span>
                     </div>
-                    {error && <p className="mt-2 text-xs text-red-300/80">{error}</p>}
+                    {error && <p className="mt-2 text-xs text-danger">{error}</p>}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-3 sm:pl-4">
-                  <span className={cn("text-xs", provider.enabled ? "text-accent" : "text-mist/75")}>
+                  <span className={cn("text-xs font-medium", provider.enabled ? "text-accent" : "text-faint")}>
                     {provider.enabled ? "Enabled" : "Disabled"}
                   </span>
                   <button
@@ -668,16 +691,18 @@ export function ProvidersClient() {
                     disabled={busy === `provider-${provider.id}`}
                     onClick={() => void toggleProvider(provider)}
                     className={cn(
-                      "relative h-6 w-11 rounded-full border transition disabled:opacity-50",
+                      "relative h-6 w-11 rounded-full border transition-colors disabled:opacity-50",
                       provider.enabled
-                        ? "border-accent/40 bg-accent/25"
-                        : "border-white/10 bg-white/[0.04]",
+                        ? "border-accent bg-accent"
+                        : "border-line-strong bg-surface",
                     )}
                   >
                     <span
                       className={cn(
-                        "absolute top-0.5 size-[18px] rounded-full bg-white transition-all",
-                        provider.enabled ? "left-[21px] bg-accent" : "left-0.5",
+                        "absolute top-1/2 size-4 -translate-y-1/2 rounded-full transition-all",
+                        provider.enabled
+                          ? "left-[calc(100%-1.125rem)] bg-accent-ink"
+                          : "left-1 bg-muted",
                       )}
                     />
                   </button>
@@ -692,32 +717,32 @@ export function ProvidersClient() {
         <div className="mt-6 space-y-8">
           {plugins.length > 0 && (
             <section>
-              <h2 className="font-display text-lg font-semibold text-white">Installed plugins</h2>
+              <h2 className="font-display text-lg font-semibold text-text">Installed plugins</h2>
               <div className="mt-3 space-y-2">
                 {plugins.map((plugin) => (
                   <div
                     key={plugin.id}
-                    className="flex flex-col gap-3 glass rounded-2xl p-4 sm:flex-row sm:items-center"
+                    className="glass-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-medium text-white">
+                        <p className="text-sm font-medium text-text">
                           {plugin.manifest?.name ?? plugin.id}
                         </p>
-                        <span className="rounded-full border border-white/10 px-2 py-0.5 text-[0.68rem] uppercase tracking-[0.12em] text-mist/75">
+                        <span className="rounded border border-line px-1.5 py-0.5 font-mono text-[0.66rem] uppercase tracking-[0.1em] text-muted">
                           {plugin.manifest?.version ? `v${plugin.manifest.version}` : "broken"}
                         </span>
                         {plugin.broken && (
-                          <span className="rounded-full border border-red-400/20 bg-red-400/10 px-2 py-0.5 text-[0.68rem] text-red-300">
+                          <span className="rounded border border-danger/30 bg-danger/10 px-1.5 py-0.5 text-[0.66rem] text-danger">
                             invalid
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 text-xs text-mist/65">
+                      <p className="mt-1 text-xs text-muted">
                         {plugin.manifest?.description ?? plugin.error}
                       </p>
                       {plugin.manifest && (
-                        <p className="mt-1.5 font-mono text-[0.68rem] text-mist/80">
+                        <p className="mt-1.5 font-mono text-[0.68rem] text-faint">
                           {plugin.manifest.domains.join(" · ")}
                         </p>
                       )}
@@ -728,10 +753,10 @@ export function ProvidersClient() {
                         onClick={() => void togglePlugin(plugin)}
                         disabled={busy === `plugin-${plugin.id}` || plugin.broken}
                         className={cn(
-                          "rounded-full border px-3 py-1.5 text-xs font-medium transition disabled:opacity-50",
+                          "h-8 rounded-lg border px-3 text-xs font-medium transition-colors disabled:opacity-50",
                           plugin.enabled
-                            ? "border-accent/30 bg-accent/[0.08] text-accent"
-                            : "border-white/10 text-mist hover:text-white",
+                            ? "border-accent/40 bg-accent/10 text-accent"
+                            : "border-line text-muted hover:text-text",
                         )}
                       >
                         {busy === `plugin-${plugin.id}` ? "Working…" : plugin.enabled ? "Enabled" : "Disabled"}
@@ -740,13 +765,13 @@ export function ProvidersClient() {
                         type="button"
                         onClick={() => void uninstallPlugin(plugin)}
                         disabled={busy === `remove-${plugin.id}`}
-                        className="grid size-8 place-items-center rounded-full border border-white/10 text-mist transition hover:border-red-400/30 hover:text-red-300 disabled:opacity-50"
+                        className="grid size-8 place-items-center rounded-lg border border-line text-muted transition-colors hover:border-danger/40 hover:text-danger disabled:opacity-50"
                         aria-label={`Uninstall ${plugin.id}`}
                       >
                         {busy === `remove-${plugin.id}` ? (
-                          <LoaderCircle className="size-3.5 spinner" />
+                          <LoaderCircle className="size-3.5 spinner" aria-hidden="true" />
                         ) : (
-                          <Trash2 className="size-3.5" />
+                          <Trash2 className="size-3.5" aria-hidden="true" />
                         )}
                       </button>
                     </div>
@@ -759,10 +784,10 @@ export function ProvidersClient() {
           <section>
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 className="font-display text-lg font-semibold text-white">
+                <h2 className="font-display text-lg font-semibold text-text">
                   Extension catalogue
                 </h2>
-                <p className="mt-1 text-xs leading-5 text-mist/75">
+                <p className="mt-1 text-xs leading-5 text-muted">
                   {catalogPlugins.length} extensions from{" "}
                   {repositories.filter((repository) => repository.catalog).length} synced
                   repositories · {installableCount} browser-compatible
@@ -772,12 +797,12 @@ export function ProvidersClient() {
                 type="button"
                 onClick={() => void syncAllRepositories()}
                 disabled={busy === "sync-all" || communitySync?.running}
-                className="inline-flex items-center gap-1.5 rounded-full border border-accent/25 bg-accent/10 px-3 py-1.5 text-[0.68rem] font-medium text-accent transition hover:bg-accent/15 disabled:opacity-50"
+                className="btn-glass h-8 px-3 text-xs"
               >
                 {communitySync?.running || busy === "sync-all" ? (
-                  <LoaderCircle className="size-3.5 spinner" />
+                  <LoaderCircle className="size-3.5 spinner" aria-hidden="true" />
                 ) : (
-                  <RefreshCw className="size-3.5" />
+                  <RefreshCw className="size-3.5" aria-hidden="true" />
                 )}
                 {communitySync?.running
                   ? `Syncing ${communitySync.done}/${communitySync.total}`
@@ -786,8 +811,8 @@ export function ProvidersClient() {
             </div>
 
             {communitySync && (communitySync.running || communitySync.total > 0) && (
-              <div className="glass-soft mt-3 rounded-xl px-3 py-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[0.65rem] text-mist/75">
+              <div className="mt-3 rounded-lg border border-line bg-surface px-3.5 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
                   <span>
                     {communitySync.running
                       ? `Background sync: ${communitySync.done} of ${communitySync.total} repositories`
@@ -804,27 +829,28 @@ export function ProvidersClient() {
                   />
                 </div>
                 {communitySync.lastError && (
-                  <p className="mt-1.5 truncate text-[0.68rem] text-amber-200/70">
-                    {communitySync.lastError}
-                  </p>
+                  <p className="mt-1.5 truncate text-xs text-warn">{communitySync.lastError}</p>
                 )}
               </div>
             )}
 
             {communityError && (
-              <p className="mt-3 text-[0.68rem] leading-5 text-amber-200/70">{communityError}</p>
+              <p className="mt-3 text-xs leading-5 text-warn">{communityError}</p>
             )}
 
             <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
               <label className="relative flex-1">
                 <span className="sr-only">Search extensions</span>
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-mist/65" />
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-faint"
+                  aria-hidden="true"
+                />
                 <input
                   type="search"
                   value={catalogQuery}
                   onChange={(event) => setCatalogQuery(event.target.value)}
                   placeholder="Search extensions, languages or repositories"
-                  className="h-11 w-full rounded-full border border-white/12 bg-black/35 pl-9 pr-4 text-[0.82rem] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] outline-none transition placeholder:text-mist/50 focus:border-accent/45"
+                  className={SEARCH_INPUT_CLASS}
                 />
               </label>
               <div className="flex gap-1.5">
@@ -832,13 +858,11 @@ export function ProvidersClient() {
                   <button
                     key={filter}
                     type="button"
-                    onClick={() => setCatalogFilter(filter)}
-                    className={cn(
-                      "rounded-full border px-3 py-1.5 text-[0.65rem] capitalize transition",
-                      catalogFilter === filter
-                        ? "border-accent/30 bg-accent/10 text-accent"
-                        : "border-white/10 text-mist hover:text-white",
-                    )}
+                    onClick={() => {
+                      setCatalogFilter(filter);
+                      setCatalogPage(0);
+                    }}
+                    className={cn("chip h-9 px-3 capitalize", catalogFilter === filter && "chip-active")}
                   >
                     {filter === "android" ? "Android only" : filter}
                   </button>
@@ -857,47 +881,47 @@ export function ProvidersClient() {
                     return (
                       <div
                         key={`${plugin.repositoryId}:${plugin.key}`}
-                        className="glass-soft rounded-xl p-3.5"
+                        className="rounded-lg border border-line bg-surface p-3.5"
                       >
                         <div className="flex items-start gap-3">
-                          <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-white/[0.08] bg-white/[0.03]">
+                          <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-lg border border-line bg-bg">
                             {plugin.iconUrl ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img src={plugin.iconUrl} alt="" className="size-7 rounded" />
                             ) : (
-                              <Puzzle className="size-4 text-mist" />
+                              <Puzzle className="size-4 text-muted" aria-hidden="true" />
                             )}
                           </span>
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <p className="text-sm font-medium text-white">{plugin.name}</p>
+                              <p className="text-sm font-medium text-text">{plugin.name}</p>
                               <span
                                 className={cn(
-                                  "rounded-full border px-1.5 py-0.5 text-[0.66rem] uppercase tracking-[0.1em]",
+                                  "rounded border px-1.5 py-0.5 font-mono text-[0.64rem] uppercase tracking-[0.08em]",
                                   statusBadge(plugin.status),
                                 )}
                               >
                                 {plugin.status}
                               </span>
                               {plugin.language && (
-                                <span className="text-[0.68rem] uppercase text-mist/65">
+                                <span className="text-[0.66rem] uppercase text-faint">
                                   {plugin.language}
                                 </span>
                               )}
                             </div>
-                            <p className="mt-0.5 truncate text-[0.68rem] text-mist/80">
+                            <p className="mt-0.5 truncate text-xs text-muted">
                               {plugin.repositoryName}
                             </p>
-                            <p className="mt-1 line-clamp-2 text-[0.7rem] leading-5 text-mist/75">
+                            <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted">
                               {plugin.description ?? "No description supplied."}
                             </p>
                             <div className="mt-2 flex flex-wrap items-center gap-1.5">
                               <span
                                 className={cn(
-                                  "rounded-md border px-1.5 py-0.5 text-[0.66rem] font-medium",
+                                  "rounded border px-1.5 py-0.5 text-[0.64rem] font-medium",
                                   plugin.compatible
-                                    ? "border-accent/20 bg-accent/[0.06] text-accent/80"
-                                    : "border-white/10 text-mist/70",
+                                    ? "border-accent/30 bg-accent/10 text-accent"
+                                    : "border-line text-muted",
                                 )}
                               >
                                 {plugin.compatible ? "web compatible" : "Android / incompatible"}
@@ -905,21 +929,21 @@ export function ProvidersClient() {
                               {plugin.types.map((type) => (
                                 <span
                                   key={type}
-                                  className="rounded-md border border-white/[0.07] px-1.5 py-0.5 text-[0.66rem] text-mist/65"
+                                  className="rounded border border-line px-1.5 py-0.5 text-[0.64rem] text-faint"
                                 >
                                   {type}
                                 </span>
                               ))}
                             </div>
                             {!plugin.compatible && plugin.incompatibilityReason && (
-                              <p className="mt-2 text-[0.65rem] leading-5 text-mist/70">
+                              <p className="mt-2 text-[0.68rem] leading-5 text-faint">
                                 {plugin.incompatibilityReason}
                               </p>
                             )}
                             <div className="mt-3 flex items-center gap-2">
                               {installed ? (
-                                <span className="inline-flex items-center gap-1.5 text-[0.68rem] text-accent/80">
-                                  <PackageCheck className="size-3.5" />
+                                <span className="inline-flex items-center gap-1.5 text-xs text-accent">
+                                  <PackageCheck className="size-3.5" aria-hidden="true" />
                                   Installed
                                 </span>
                               ) : plugin.compatible ? (
@@ -933,18 +957,18 @@ export function ProvidersClient() {
                                     )
                                   }
                                   disabled={instalBusy}
-                                  className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3 py-1.5 text-[0.68rem] font-medium text-white transition hover:bg-accent hover:text-ink disabled:opacity-50"
+                                  className="btn-primary h-8 px-3 text-xs"
                                 >
                                   {instalBusy ? (
-                                    <LoaderCircle className="size-3 spinner" />
+                                    <LoaderCircle className="size-3 spinner" aria-hidden="true" />
                                   ) : (
-                                    <Download className="size-3" />
+                                    <Download className="size-3" aria-hidden="true" />
                                   )}
                                   Install
                                 </button>
                               ) : (
-                                <span className="inline-flex items-center gap-1.5 text-[0.65rem] text-mist/65">
-                                  <XCircle className="size-3" />
+                                <span className="inline-flex items-center gap-1.5 text-[0.68rem] text-faint">
+                                  <XCircle className="size-3" aria-hidden="true" />
                                   Not installable here
                                 </span>
                               )}
@@ -953,10 +977,10 @@ export function ProvidersClient() {
                                   href={plugin.webManifestUrl}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="grid size-6 place-items-center rounded-full text-mist/65 transition hover:text-white"
+                                  className="grid size-7 place-items-center rounded-md text-faint transition-colors hover:bg-white/[0.05] hover:text-text"
                                   aria-label="Open plugin manifest"
                                 >
-                                  <ExternalLink className="size-3" />
+                                  <ExternalLink className="size-3.5" aria-hidden="true" />
                                 </a>
                               )}
                             </div>
@@ -967,26 +991,30 @@ export function ProvidersClient() {
                   })}
                 </div>
                 {filteredCatalog.length > EXTENSION_PAGE_SIZE && (
-                  <div className="mt-4 flex items-center justify-between gap-3 text-[0.68rem] text-mist/75">
-                    <span>
+                  <div className="mt-4 flex items-center justify-between gap-3 text-xs text-muted">
+                    <span className="font-mono">
                       Page {catalogPageSafe + 1} of {catalogPageCount}
                     </span>
                     <div className="flex gap-2">
                       <button
                         type="button"
-                        onClick={() => setCatalogPage(Math.max(0, catalogPageSafe - 1))}
+                        onClick={() => {
+                          setCatalogPage(Math.max(0, catalogPageSafe - 1));
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
                         disabled={catalogPageSafe === 0}
-                        className="glass-soft grid size-10 place-items-center rounded-full text-mist transition hover:border-white/25 hover:text-white disabled:opacity-40"
+                        className="btn-glass h-9 px-3.5 text-xs"
                       >
                         Previous
                       </button>
                       <button
                         type="button"
-                        onClick={() =>
-                          setCatalogPage(Math.min(catalogPageCount - 1, catalogPageSafe + 1))
-                        }
+                        onClick={() => {
+                          setCatalogPage(Math.min(catalogPageCount - 1, catalogPageSafe + 1));
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
                         disabled={catalogPageSafe >= catalogPageCount - 1}
-                        className="glass-soft grid size-10 place-items-center rounded-full text-mist transition hover:border-white/25 hover:text-white disabled:opacity-40"
+                        className="btn-glass h-9 px-3.5 text-xs"
                       >
                         Next
                       </button>
@@ -995,14 +1023,14 @@ export function ProvidersClient() {
                 )}
               </>
             ) : (
-              <div className="mt-4 glass rounded-2xl p-8 text-center">
-                <Puzzle className="mx-auto size-6 text-mist/65" />
-                <p className="mt-3 text-sm text-white">
+              <div className="mt-4 rounded-xl border border-line bg-surface p-8 text-center">
+                <Puzzle className="mx-auto size-6 text-faint" aria-hidden="true" />
+                <p className="mt-3 text-sm text-text">
                   {catalogPlugins.length === 0
                     ? "Community directory imported"
                     : "No extensions match this filter"}
                 </p>
-                <p className="mx-auto mt-1 max-w-md text-xs leading-5 text-mist/75">
+                <p className="mx-auto mt-1 max-w-md text-xs leading-5 text-muted">
                   {catalogPlugins.length === 0
                     ? "Cloud Peek is syncing every repository in the background. Extensions appear here automatically as each catalogue arrives."
                     : "Try a different search or filter."}
@@ -1014,21 +1042,21 @@ export function ProvidersClient() {
       )}
 
       {tab === "repositories" && (
-        <div className="mt-6 space-y-5">
+        <div className="mt-6 space-y-4">
           <form
             onSubmit={addRepository}
-            className="flex flex-col gap-3 glass rounded-2xl p-4 md:flex-row md:items-center"
+            className="glass-card flex flex-col gap-3 p-4 md:flex-row md:items-center"
           >
             <div className="flex-1">
-              <label htmlFor="repo-url" className="text-xs font-medium text-white">
+              <label htmlFor="repo-url" className="text-sm font-medium text-text">
                 Add a CloudStream-format repository
               </label>
-              <p className="mt-1 text-[0.68rem] leading-5 text-mist/75">
+              <p className="mt-1 text-xs leading-5 text-muted">
                 Paste an HTTPS repository.json URL, or use a CloudStream Pro short code such as{" "}
-                <code className="text-white/85">864</code>,{" "}
-                <code className="text-white/85">phisher</code>, <code className="text-white/85">mega</code>,{" "}
-                <code className="text-white/85">csx</code>, <code className="text-white/85">french</code> or{" "}
-                <code className="text-white/85">italian</code>. Android extensions are catalogued but
+                <code className="text-text">864</code>,{" "}
+                <code className="text-text">phisher</code>, <code className="text-text">mega</code>,{" "}
+                <code className="text-text">csx</code>, <code className="text-text">french</code> or{" "}
+                <code className="text-text">italian</code>. Android extensions are catalogued but
                 never downloaded.
               </p>
             </div>
@@ -1039,28 +1067,28 @@ export function ProvidersClient() {
                 value={repoInput}
                 onChange={(event) => setRepoInput(event.target.value)}
                 placeholder="https://example.com/repository.json or 864"
-                className="h-11 min-w-0 flex-1 rounded-full border border-white/12 bg-black/35 px-4 text-[0.82rem] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] outline-none transition placeholder:text-mist/50 focus:border-accent/45"
+                className={`${INPUT_CLASS} min-w-0 flex-1`}
               />
               <button
                 type="submit"
                 disabled={busy === "add-repository" || !repoInput.trim()}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#0a0b0f] transition hover:bg-white/90 disabled:opacity-50"
+                className="btn-primary h-10 shrink-0 px-4 text-sm"
               >
                 {busy === "add-repository" ? (
-                  <LoaderCircle className="size-3.5 spinner" />
+                  <LoaderCircle className="size-3.5 spinner" aria-hidden="true" />
                 ) : (
-                  <Plus className="size-3.5" />
+                  <Plus className="size-3.5" aria-hidden="true" />
                 )}
                 Add
               </button>
             </div>
           </form>
 
-          <div className="glass rounded-2xl p-4 sm:p-5">
+          <div className="glass-card p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-medium text-white">Community repository directory</p>
-                <p className="mt-1 max-w-2xl text-[0.68rem] leading-5 text-mist/75">
+                <p className="text-sm font-medium text-text">Community repository directory</p>
+                <p className="mt-1 max-w-2xl text-xs leading-5 text-muted">
                   Popular public CloudStream repositories. Add one to catalogue its extensions;
                   browser-compatible web plugins become installable automatically.
                 </p>
@@ -1068,46 +1096,38 @@ export function ProvidersClient() {
               <button
                 type="button"
                 onClick={() => void addAllDirectoryRepositories()}
-                disabled={
-                  busy === "add-all-directory" ||
-                  SUGGESTED_REPOSITORIES.every((entry) => addedRepositoryUrls.has(entry.url.toLowerCase()))
-                }
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[0.68rem] text-mist transition hover:border-accent/30 hover:text-white disabled:opacity-50"
+                disabled={busy === "add-all-directory" || allDirectoryAdded}
+                className="btn-glass h-8 shrink-0 px-3 text-xs"
               >
                 {busy === "add-all-directory" ? (
-                  <LoaderCircle className="size-3 spinner" />
+                  <LoaderCircle className="size-3.5 spinner" aria-hidden="true" />
                 ) : (
-                  <Download className="size-3" />
+                  <Download className="size-3.5" aria-hidden="true" />
                 )}
                 Add all
               </button>
             </div>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/15 bg-accent/[0.04] px-3 py-2.5">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-accent/25 bg-accent/[0.05] px-3.5 py-3">
               <div className="min-w-0">
-                <p className="text-[0.7rem] font-medium text-white">
+                <p className="text-sm font-medium text-text">
                   XKiLLER&apos;s CloudStream Pro bundle
                 </p>
-                <p className="mt-0.5 text-[0.63rem] leading-5 text-mist/75">
+                <p className="mt-0.5 text-xs leading-5 text-muted">
                   CloudStream Pro seeds these six repositories on a fresh Android install. They run
-                  Android <code className="text-white/80">.cs3</code> plugins, so Cloud Peek
+                  Android <code className="text-text">.cs3</code> plugins, so Cloud Peek
                   catalogues them without executing them.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => void addCloudStreamProDefaults()}
-                disabled={
-                  busy === "add-pro-defaults" ||
-                  SUGGESTED_REPOSITORIES.filter((entry) => entry.proDefault).every((entry) =>
-                    addedRepositoryUrls.has(entry.url.toLowerCase()),
-                  )
-                }
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-accent/25 bg-accent/10 px-3 py-1.5 text-[0.68rem] font-medium text-accent transition hover:bg-accent/15 disabled:opacity-50"
+                disabled={busy === "add-pro-defaults" || proDefaultsAdded}
+                className="btn-primary h-8 shrink-0 px-3 text-xs"
               >
                 {busy === "add-pro-defaults" ? (
-                  <LoaderCircle className="size-3 spinner" />
+                  <LoaderCircle className="size-3.5 spinner" aria-hidden="true" />
                 ) : (
-                  <ShieldCheck className="size-3" />
+                  <ShieldCheck className="size-3.5" aria-hidden="true" />
                 )}
                 Add 6 defaults
               </button>
@@ -1119,26 +1139,24 @@ export function ProvidersClient() {
                 return (
                   <div
                     key={entry.url}
-                    className="glass-soft flex items-start gap-3 rounded-xl p-3"
+                    className="flex items-start gap-3 rounded-lg border border-line bg-bg p-3"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="text-xs font-medium text-white">{entry.name}</p>
+                        <p className="text-sm font-medium text-text">{entry.name}</p>
                         {entry.proDefault && (
-                          <span className="rounded-full border border-accent/20 bg-accent/[0.07] px-1.5 py-0.5 text-[0.66rem] text-accent/90">
+                          <span className="rounded border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-[0.64rem] text-accent">
                             Pro default
                           </span>
                         )}
-                        <span className="rounded-full border border-white/12 bg-white/[0.03] px-2 py-0.5 text-[0.66rem] text-mist/80">
+                        <span className="rounded border border-line px-1.5 py-0.5 text-[0.64rem] text-muted">
                           {entry.language}
                         </span>
-                        <span className="rounded-full border border-white/12 bg-white/[0.03] px-2 py-0.5 text-[0.66rem] text-mist/80">
+                        <span className="rounded border border-line px-1.5 py-0.5 text-[0.64rem] text-muted">
                           {entry.pluginCount} plugins
                         </span>
                       </div>
-                      <p className="mt-1 text-[0.65rem] leading-5 text-mist/70">
-                        {entry.description}
-                      </p>
+                      <p className="mt-1 text-xs leading-5 text-muted">{entry.description}</p>
                     </div>
                     <button
                       type="button"
@@ -1148,18 +1166,18 @@ export function ProvidersClient() {
                         added || adding || busy === "add-all-directory" || busy === "add-pro-defaults"
                       }
                       className={cn(
-                        "inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[0.65rem] transition disabled:opacity-60",
+                        "inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors disabled:opacity-60",
                         added
-                          ? "border-accent/25 bg-accent/10 text-accent"
-                          : "border-white/10 text-mist hover:border-accent/30 hover:text-white",
+                          ? "border-accent/40 bg-accent/10 text-accent"
+                          : "border-line-strong text-muted hover:text-text",
                       )}
                     >
                       {adding ? (
-                        <LoaderCircle className="size-3 spinner" />
+                        <LoaderCircle className="size-3 spinner" aria-hidden="true" />
                       ) : added ? (
-                        <CheckCircle2 className="size-3" />
+                        <CheckCircle2 className="size-3" aria-hidden="true" />
                       ) : (
-                        <Plus className="size-3" />
+                        <Plus className="size-3" aria-hidden="true" />
                       )}
                       {added ? "Added" : "Add"}
                     </button>
@@ -1169,17 +1187,17 @@ export function ProvidersClient() {
             </div>
           </div>
 
-          <div className="glass rounded-2xl p-4">
+          <div className="glass-card p-4 sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-xs font-medium text-white">Community repositories</p>
-                <p className="mt-1 max-w-2xl text-[0.68rem] leading-5 text-mist/75">
+                <p className="text-sm font-medium text-text">Community repositories</p>
+                <p className="mt-1 max-w-2xl text-xs leading-5 text-muted">
                   {repositories.length} repositories imported from the official CloudStream
                   index plus the curated bundle. Every catalogue is synced in the background, and
                   browser-compatible plugins are installed automatically.
                 </p>
                 {communitySync && (
-                  <p className="mt-1.5 text-[0.65rem] text-mist/65">
+                  <p className="mt-1.5 font-mono text-[0.68rem] text-faint">
                     {communitySync.running
                       ? `Syncing ${communitySync.done}/${communitySync.total} repositories…`
                       : `Last sync: ${communitySync.done}/${communitySync.total} repositories · ${communitySync.failed} failed · ${communitySync.installed} plugins installed`}
@@ -1190,25 +1208,31 @@ export function ProvidersClient() {
                 type="button"
                 onClick={() => void syncAllRepositories()}
                 disabled={busy === "sync-all" || communitySync?.running}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-accent/25 bg-accent/10 px-3 py-1.5 text-[0.68rem] font-medium text-accent transition hover:bg-accent/15 disabled:opacity-50"
+                className="btn-glass h-8 shrink-0 px-3 text-xs"
               >
                 {busy === "sync-all" || communitySync?.running ? (
-                  <LoaderCircle className="size-3.5 spinner" />
+                  <LoaderCircle className="size-3.5 spinner" aria-hidden="true" />
                 ) : (
-                  <RefreshCw className="size-3.5" />
+                  <RefreshCw className="size-3.5" aria-hidden="true" />
                 )}
                 Sync all
               </button>
             </div>
             <label className="relative mt-3 block">
               <span className="sr-only">Search repositories</span>
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-mist/65" />
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-faint"
+                aria-hidden="true"
+              />
               <input
                 type="search"
                 value={repoQuery}
-                onChange={(event) => setRepoQuery(event.target.value)}
+                onChange={(event) => {
+                  setRepoQuery(event.target.value);
+                  setRepoPage(0);
+                }}
                 placeholder="Search repositories by name or URL"
-                className="h-11 w-full rounded-full border border-white/12 bg-black/35 pl-9 pr-4 text-[0.82rem] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] outline-none transition placeholder:text-mist/50 focus:border-accent/45"
+                className={SEARCH_INPUT_CLASS}
               />
             </label>
           </div>
@@ -1217,23 +1241,23 @@ export function ProvidersClient() {
             {repositoryPageItems.map((repository) => (
               <div
                 key={repository.id}
-                className="flex flex-col gap-3 glass rounded-2xl p-4 sm:flex-row sm:items-center"
+                className="glass-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-white">
+                  <p className="text-sm font-medium text-text">
                     {repository.catalog?.repositoryName ?? repository.name ?? "Unnamed repository"}
                   </p>
-                  <p className="mt-1 truncate font-mono text-[0.65rem] text-mist/65">
+                  <p className="mt-1 truncate font-mono text-[0.68rem] text-faint">
                     {repository.url}
                   </p>
-                  <p className="mt-1 text-[0.65rem] text-mist/70">
+                  <p className="mt-1 text-xs text-muted">
                     Last synced {formatDate(repository.lastSyncedAt)}
                     {repository.catalog
                       ? ` · ${repository.catalog.plugins.length} plugins`
                       : " · not synced"}
                   </p>
                   {repository.syncError && (
-                    <p className="mt-1 text-[0.68rem] text-amber-200/70">{repository.syncError}</p>
+                    <p className="mt-1 text-xs text-warn">{repository.syncError}</p>
                   )}
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -1241,35 +1265,35 @@ export function ProvidersClient() {
                     type="button"
                     onClick={() => void syncRepository(repository)}
                     disabled={busy === `sync-${repository.id}`}
-                    className="grid size-8 place-items-center rounded-full border border-white/10 text-mist transition hover:text-white disabled:opacity-50"
+                    className="grid size-8 place-items-center rounded-lg border border-line text-muted transition-colors hover:border-line-strong hover:text-text disabled:opacity-50"
                     aria-label="Sync repository"
                   >
                     {busy === `sync-${repository.id}` ? (
-                      <LoaderCircle className="size-3.5 spinner" />
+                      <LoaderCircle className="size-3.5 spinner" aria-hidden="true" />
                     ) : (
-                      <RefreshCw className="size-3.5" />
+                      <RefreshCw className="size-3.5" aria-hidden="true" />
                     )}
                   </button>
                   <button
                     type="button"
                     onClick={() => void copyUrl(repository.url)}
-                    className="grid size-8 place-items-center rounded-full border border-white/10 text-mist transition hover:text-white"
+                    className="grid size-8 place-items-center rounded-lg border border-line text-muted transition-colors hover:border-line-strong hover:text-text"
                     aria-label="Copy repository URL"
                   >
-                    <Copy className="size-3.5" />
+                    <Copy className="size-3.5" aria-hidden="true" />
                   </button>
                   {repository.url !== "/repo/repository.json" && (
                     <button
                       type="button"
                       onClick={() => void removeRepository(repository)}
                       disabled={busy === `delete-${repository.id}`}
-                      className="grid size-8 place-items-center rounded-full border border-white/10 text-mist transition hover:border-red-400/30 hover:text-red-300 disabled:opacity-50"
+                      className="grid size-8 place-items-center rounded-lg border border-line text-muted transition-colors hover:border-danger/40 hover:text-danger disabled:opacity-50"
                       aria-label="Remove repository"
                     >
                       {busy === `delete-${repository.id}` ? (
-                        <LoaderCircle className="size-3.5 spinner" />
+                        <LoaderCircle className="size-3.5 spinner" aria-hidden="true" />
                       ) : (
-                        <Trash2 className="size-3.5" />
+                        <Trash2 className="size-3.5" aria-hidden="true" />
                       )}
                     </button>
                   )}
@@ -1279,27 +1303,31 @@ export function ProvidersClient() {
           </div>
 
           {repositoryPageCount > 1 && (
-            <div className="flex items-center justify-between gap-3 text-[0.68rem] text-mist/75">
-              <span>
+            <div className="flex items-center justify-between gap-3 text-xs text-muted">
+              <span className="font-mono">
                 Page {repositoryPageSafe + 1} of {repositoryPageCount} ·{" "}
                 {filteredRepositories.length} matching repositories
               </span>
               <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={() => setRepoPage(Math.max(0, repositoryPageSafe - 1))}
+                  onClick={() => {
+                    setRepoPage(Math.max(0, repositoryPageSafe - 1));
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
                   disabled={repositoryPageSafe === 0}
-                  className="glass-soft grid size-10 place-items-center rounded-full text-mist transition hover:border-white/25 hover:text-white disabled:opacity-40"
+                  className="btn-glass h-9 px-3.5 text-xs"
                 >
                   Previous
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    setRepoPage(Math.min(repositoryPageCount - 1, repositoryPageSafe + 1))
-                  }
+                  onClick={() => {
+                    setRepoPage(Math.min(repositoryPageCount - 1, repositoryPageSafe + 1));
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
                   disabled={repositoryPageSafe >= repositoryPageCount - 1}
-                  className="glass-soft grid size-10 place-items-center rounded-full text-mist transition hover:border-white/25 hover:text-white disabled:opacity-40"
+                  className="btn-glass h-9 px-3.5 text-xs"
                 >
                   Next
                 </button>
@@ -1308,28 +1336,28 @@ export function ProvidersClient() {
           )}
 
           {filteredRepositories.length === 0 && (
-            <p className="glass-soft rounded-2xl p-6 text-center text-sm text-mist">
+            <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">
               No repositories match that search.
             </p>
           )}
 
-          <div className="rounded-2xl border border-sky-400/10 bg-sky-400/[0.03] p-4">
-            <p className="text-xs font-medium text-sky-100/80">How repository compatibility works</p>
-            <p className="mt-1.5 text-[0.7rem] leading-6 text-mist/75">
-              CloudStream repositories publish a <code className="text-white/85">plugins.json</code>{" "}
-              list. Entries point at JVM <code className="text-white/85">.cs3</code> artifacts that
+          <div className="rounded-xl border border-sky/20 bg-sky/[0.04] p-4">
+            <p className="text-sm font-medium text-sky">How repository compatibility works</p>
+            <p className="mt-1.5 text-xs leading-6 text-muted">
+              CloudStream repositories publish a <code className="text-text">plugins.json</code>{" "}
+              list. Entries point at JVM <code className="text-text">.cs3</code> artifacts that
               depend on Android and DEX loading, so they cannot execute in a Windows browser.
               Cloud Peek accepts the same repository format for discovery, and installs only entries
-              that point to a <code className="text-white/85">.webplugin.json</code> manifest
-              through <code className="text-white/85">webUrl</code>. A repository author can publish
+              that point to a <code className="text-text">.webplugin.json</code> manifest
+              through <code className="text-text">webUrl</code>. A repository author can publish
               both side by side.
             </p>
           </div>
         </div>
       )}
 
-      <div className="mt-12 flex items-center gap-2 border-t border-white/[0.06] pt-5 text-[0.68rem] text-mist/65">
-        <PackageCheck className="size-3.5" />
+      <div className="mt-12 flex items-center gap-2 border-t border-line-soft pt-5 text-xs text-faint">
+        <PackageCheck className="size-3.5" aria-hidden="true" />
         Plugin code runs in an isolated VM with a 20 second execution budget and declared domain
         allowlists.
       </div>
@@ -1339,7 +1367,14 @@ export function ProvidersClient() {
 
 function PlayIcon({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2">
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
       <rect x="3" y="5" width="18" height="14" rx="2" />
       <path d="m10 9 5 3-5 3V9Z" fill="currentColor" stroke="none" />
     </svg>

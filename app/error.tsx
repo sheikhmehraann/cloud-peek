@@ -12,34 +12,30 @@ export default function GlobalError({
 }) {
   return (
     <div className="mx-auto flex min-h-[68vh] w-full max-w-2xl flex-col items-center justify-center px-6 py-16 text-center">
-      <div className="glass-card glass-sheen relative w-full overflow-hidden px-6 py-12 sm:px-12">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-[radial-gradient(ellipse_60%_100%_at_50%_0%,rgba(233,180,76,0.14),transparent_70%)]"
-        />
-        <span className="glass-soft relative mx-auto grid size-16 place-items-center rounded-2xl text-accent">
-          <TriangleAlert className="size-7" />
+      <div className="w-full rounded-xl border border-line bg-surface px-6 py-12 sm:px-12">
+        <span className="mx-auto grid size-14 place-items-center rounded-xl border border-danger/30 bg-danger/10 text-danger">
+          <TriangleAlert className="size-6" aria-hidden="true" />
         </span>
-        <p className="eyebrow eyebrow-accent relative mt-6">Projection interrupted</p>
-        <h1 className="display relative mt-3 text-balance text-[clamp(2.4rem,6vw,3.6rem)] text-[#f6f0e3]">
-          The projector <span className="italic text-accent">jammed</span>
+        <p className="mono mt-6 text-xs uppercase tracking-[0.14em] text-danger">Projection interrupted</p>
+        <h1 className="display mt-3 text-balance text-[clamp(2.4rem,6vw,3.6rem)] text-text">
+          The projector jammed
         </h1>
-        <p className="relative mx-auto mt-4 max-w-md text-sm leading-7 text-mist/85">
-          Something went wrong while rendering this page. Try rolling the film again — your profile
+        <p className="mx-auto mt-4 max-w-md text-sm leading-7 text-muted">
+          Something went wrong while rendering this page. Try rolling the film again. Your profile
           and playlist are untouched.
         </p>
         {error.digest && (
-          <p className="mono relative mt-3 text-[0.66rem] uppercase tracking-[0.14em] text-mist/55">
-            Reference · {error.digest}
+          <p className="mono mt-3 text-[0.68rem] uppercase tracking-[0.14em] text-faint">
+            Reference {error.digest}
           </p>
         )}
-        <div className="relative mt-7 flex flex-wrap items-center justify-center gap-2.5">
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-2.5">
           <button type="button" onClick={reset} className="btn-primary h-11 px-5 text-sm">
-            <RefreshCw className="size-4" />
+            <RefreshCw className="size-4" aria-hidden="true" />
             Try again
           </button>
           <Link href="/" className="btn-glass h-11 px-5 text-sm">
-            <ArrowLeft className="size-4" />
+            <ArrowLeft className="size-4" aria-hidden="true" />
             Back to home
           </Link>
         </div>

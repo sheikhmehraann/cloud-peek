@@ -20,6 +20,9 @@
 /blob-report/
 /playwright/.cache/
 /coverage/
+/skills/
+/temp/
+/vlc-help.txt
 
 # env
 .env

@@ -22,7 +22,7 @@ export const SUGGESTED_REPOSITORIES: SuggestedRepository[] = [
     name: "Phisher Repo",
     description: "Large multilingual repository with English, Hindi and regional providers.",
     language: "Multilingual",
-    pluginCount: 93,
+    pluginCount: 94,
     proDefault: true,
   },
   {
@@ -105,7 +105,7 @@ export const SUGGESTED_REPOSITORIES: SuggestedRepository[] = [
     name: "CloudStream Asian",
     description: "Asian drama, anime and movie providers.",
     language: "Asian",
-    pluginCount: 79,
+    pluginCount: 82,
   },
   {
     url: "https://raw.githubusercontent.com/JoeTinnySpace/cloudstream-extensions-hexated/main/repo.json",
@@ -120,5 +120,55 @@ export const SUGGESTED_REPOSITORIES: SuggestedRepository[] = [
     description: "Small personal repository of community extensions.",
     language: "English",
     pluginCount: 2,
+  },
+  {
+    url: "https://raw.githubusercontent.com/admknight/CloudstreamExtensions/master/repo.json",
+    name: "Adam Knight Mega Repo",
+    description:
+      "Automatically updated mega collection spanning Indian, Arabic, Asian and Western providers.",
+    language: "Multilingual",
+    pluginCount: 543,
+  },
+  {
+    url: "https://raw.githubusercontent.com/Asm0d3usX/CloudX/builds/repo.json",
+    name: "CloudX",
+    description: "General-purpose English and multilingual movie and series providers.",
+    language: "Multilingual",
+    pluginCount: 18,
+  },
+  {
+    url: "https://raw.githubusercontent.com/Saloo1575/SalooRepo/main/repo.json",
+    name: "SalooRepo",
+    description: "Turkish and anime providers, including a Blender Studio source.",
+    language: "Turkish",
+    pluginCount: 7,
+  },
+  {
+    url: "https://raw.githubusercontent.com/baristomruk-max/BTVault/main/repo.json",
+    name: "BTVault",
+    description: "Turkish film, series, anime and documentary providers.",
+    language: "Turkish",
+    pluginCount: 31,
+  },
+  {
+    url: "https://raw.githubusercontent.com/Wiojelt/TurkSpor/main/repo.json",
+    name: "TurkSpor",
+    description: "Turkish live sports and broadcast providers.",
+    language: "Turkish",
+    pluginCount: 46,
+  },
+  {
+    url: "https://raw.githubusercontent.com/anisector/Anz/main/repo.json",
+    name: "Anizium",
+    description: "Anime-focused provider repository.",
+    language: "Anime",
+    pluginCount: 1,
+  },
+  {
+    url: "https://raw.githubusercontent.com/Sushan64/NetMirror-Extension/refs/heads/builds/Netflix.json",
+    name: "NetMirror",
+    description: "Single-provider extension for Netflix-style catalogue browsing.",
+    language: "Multilingual",
+    pluginCount: 1,
   },
 ];
